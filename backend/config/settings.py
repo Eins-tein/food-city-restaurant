@@ -16,6 +16,8 @@ import os
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+REPO_DIR = BASE_DIR.parent
+
 env_path = BASE_DIR / '.env'
 if env_path.exists():
     for line in env_path.read_text(encoding='utf-8').splitlines():
@@ -74,7 +76,7 @@ ROOT_URLCONF = 'config.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        'DIRS': [REPO_DIR],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
