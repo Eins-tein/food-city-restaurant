@@ -1,0 +1,179 @@
+/* ==========================================================================
+   FOOD CITY RESTAURANT — Global Design Tokens (Phase 1)
+   Palette: Charcoal (#171717), Gold (#C69B52), Cream (#FFFDF8)
+   ========================================================================== */
+
+:root {
+  /* Brand & Surface Palette */
+  --fc-charcoal: #171717;
+  --fc-charcoal-elevated: #222222;
+  --fc-charcoal-border: #2f2f2f;
+
+  --fc-gold: #c69b52;
+  --fc-gold-hover: #d6b06c;
+  --fc-gold-muted: rgba(198, 155, 82, 0.16);
+
+  --fc-cream: #fffdf8;
+  --fc-cream-soft: #f6f1e7;
+  --fc-cream-border: #e5dcc9;
+
+  /* Typography Roles */
+  --fc-text-on-dark: #fffdf8;
+  --fc-text-on-dark-muted: #c9c2b4;
+  --fc-text-on-light: #171717;
+  --fc-text-on-light-muted: #575248;
+
+  /* Semantic Status */
+  --fc-success: #2e7d5b;
+  --fc-warning: #c69b52;
+  --fc-danger: #b84233;
+  --fc-info: #3b6e8c;
+
+  /* Font Families */
+  --fc-font-display: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --fc-font-sans: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --fc-font-mono: "JetBrains Mono", Consolas, monospace;
+
+  /* Type Scale (Mobile-First Fluid) */
+  --fc-text-xs: 0.75rem;
+  --fc-text-sm: 0.875rem;
+  --fc-text-base: 1rem;
+  --fc-text-lg: 1.125rem;
+  --fc-text-xl: 1.35rem;
+  --fc-text-2xl: clamp(1.6rem, 3vw, 2.25rem);
+  --fc-text-hero: clamp(2.25rem, 5vw, 3.75rem);
+
+  /* Radii, Shadows & Transitions */
+  --fc-radius-sm: 6px;
+  --fc-radius-md: 12px;
+  --fc-radius-lg: 18px;
+  --fc-radius-pill: 999px;
+
+  --fc-shadow-card: 0 10px 30px rgba(0, 0, 0, 0.16);
+  --fc-shadow-gold: 0 0 0 1px rgba(198, 155, 82, 0.35);
+  --fc-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --fc-transition: 220ms var(--fc-ease);
+
+  /* Layout */
+  --fc-container-max: 1320px;
+  --fc-section-py: clamp(3rem, 6vw, 5.5rem);
+}
+
+/* Base Surfaces & Helpers */
+body.fc-theme-dark {
+  background-color: var(--fc-charcoal);
+  color: var(--fc-text-on-dark);
+  font-family: var(--fc-font-sans);
+}
+
+body.fc-theme-light {
+  background-color: var(--fc-cream);
+  color: var(--fc-text-on-light);
+  font-family: var(--fc-font-sans);
+}
+
+.fc-font-display {
+  font-family: var(--fc-font-display);
+}
+
+.fc-surface-cream {
+  background-color: var(--fc-cream);
+  color: var(--fc-text-on-light);
+}
+
+.fc-surface-charcoal {
+  background-color: var(--fc-charcoal);
+  color: var(--fc-text-on-dark);
+}
+
+.fc-btn-gold {
+  background-color: var(--fc-gold);
+  border: 1px solid var(--fc-gold);
+  color: var(--fc-charcoal);
+  font-weight: 600;
+  transition: background-color var(--fc-transition), border-color var(--fc-transition);
+}
+
+.fc-btn-gold:hover,
+.fc-btn-gold:focus-visible {
+  background-color: var(--fc-gold-hover);
+  border-color: var(--fc-gold-hover);
+  color: var(--fc-charcoal);
+}
+
+.fc-card-dark {
+  background-color: var(--fc-charcoal-elevated);
+  border: 1px solid var(--fc-charcoal-border);
+  border-radius: var(--fc-radius-md);
+  box-shadow: var(--fc-shadow-card);
+}
+
+.fc-card-cream {
+  background-color: var(--fc-cream-soft);
+  border: 1px solid var(--fc-cream-border);
+  border-radius: var(--fc-radius-md);
+}
+
+/* ==========================================================================
+   Theme Switcher Support — Light Mode Overrides
+   ========================================================================== */
+
+body.fc-theme-light {
+  --fc-charcoal: #fffdf8;
+  --fc-charcoal-elevated: #f6f1e7;
+  --fc-charcoal-border: #e5dcc9;
+  --fc-text-on-dark: #171717;
+  --fc-text-on-dark-muted: #575248;
+  background-color: var(--fc-cream);
+  color: var(--fc-text-on-light);
+}
+
+body.fc-theme-light .fc-navbar {
+  background-color: rgba(255, 253, 248, 0.96) !important;
+  border-bottom: 1px solid var(--fc-cream-border);
+}
+
+body.fc-theme-light .navbar-dark .navbar-nav .nav-link {
+  color: #2f2c27;
+}
+
+body.fc-theme-light .navbar-dark .navbar-nav .nav-link.active,
+body.fc-theme-light .navbar-dark .navbar-nav .nav-link:hover {
+  color: #9a7432 !important;
+}
+
+body.fc-theme-light .fc-card-dark {
+  background-color: #ffffff;
+  border: 1px solid var(--fc-cream-border);
+  color: var(--fc-text-on-light);
+  box-shadow: 0 8px 24px rgba(23, 23, 23, 0.06);
+}
+
+body.fc-theme-light .table-dark {
+  --bs-table-bg: #ffffff;
+  --bs-table-color: #171717;
+  --bs-table-border-color: #e5dcc9;
+  --bs-table-hover-bg: #f6f1e7;
+}
+
+body.fc-theme-light .bg-dark {
+  background-color: #ffffff !important;
+  color: #171717 !important;
+  border-color: #d6cbb4 !important;
+}
+
+body.fc-theme-light .btn-outline-light {
+  color: #171717;
+  border-color: #c8bda6;
+}
+
+body.fc-theme-light .btn-outline-light:hover {
+  background-color: #171717;
+  color: #fffdf8;
+}
+
+body.fc-theme-light .fc-footer {
+  background-color: #f6f1e7;
+  color: #575248;
+  border-top: 1px solid var(--fc-cream-border);
+}

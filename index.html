@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FOOD CITY RESTAURANT | Contemporary African Dining &amp; Management</title>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Bootstrap 5 CSS -->
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+  />
+
+  <!-- Global Design Tokens -->
+  <link rel="stylesheet" href="assets/css/tokens.css" />
+
+  <!-- Homepage Layout Overrides -->
+  <style>
+    .fc-navbar {
+      background-color: rgba(23, 23, 23, 0.96);
+      border-bottom: 1px solid var(--fc-charcoal-border);
+      backdrop-filter: blur(8px);
+    }
+
+    .fc-brand-logo {
+      height: 44px;
+      width: auto;
+      object-fit: contain;
+      border-radius: var(--fc-radius-sm);
+    }
+
+    .fc-hero {
+      position: relative;
+      min-height: 78vh;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+    }
+
+    .fc-hero-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      filter: brightness(0.45);
+    }
+
+    .fc-hero-content {
+      position: relative;
+      z-index: 2;
+      padding: var(--fc-section-py) 0;
+    }
+
+    .fc-eyebrow {
+      color: var(--fc-gold);
+      letter-spacing: 0.16em;
+      font-size: var(--fc-text-xs);
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .fc-section {
+      padding: var(--fc-section-py) 0;
+    }
+
+    .fc-dish-img,
+    .fc-promo-img {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+      border-radius: var(--fc-radius-sm);
+    }
+
+    .fc-banner-img {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      border-radius: var(--fc-radius-md);
+    }
+
+    .fc-price {
+      color: var(--fc-gold);
+      font-family: var(--fc-font-mono);
+      font-weight: 500;
+    }
+
+    .fc-card-link {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      transition: border-color var(--fc-transition), transform var(--fc-transition);
+    }
+
+    .fc-card-link:hover {
+      border-color: var(--fc-gold);
+      transform: translateY(-3px);
+      color: inherit;
+    }
+
+    .fc-footer {
+      background-color: var(--fc-charcoal);
+      color: var(--fc-text-on-dark-muted);
+      border-top: 1px solid var(--fc-charcoal-border);
+    }
+
+    .fc-footer a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .fc-footer a:hover {
+      color: var(--fc-gold);
+    }
+  </style>
+</head>
+<body class="fc-theme-dark">
+  <!-- Shared Navigation & Role Switcher -->
+  <div id="fcNavMount"></div>
+
+  <!-- Hero Section -->
+  <header class="fc-hero">
+    <img
+      src="assets/images/banners/hero-dining.jpg"
+      alt="Guests dining on the terrace at FOOD CITY RESTAURANT"
+      class="fc-hero-bg"
+    />
+    <div class="container fc-hero-content" style="max-width: var(--fc-container-max);">
+      <div class="row">
+        <div class="col-lg-8">
+          <p class="fc-eyebrow mb-2">Osu, Accra &bull; Contemporary African Elegance</p>
+          <h1 class="fc-font-display fw-bold mb-3" style="font-size: var(--fc-text-hero);">
+            Heritage Flavors, Elevated for Today.
+          </h1>
+          <p class="lead mb-4" style="color: var(--fc-text-on-dark-muted); max-width: 60ch;">
+            Experience fire-grilled Ghanaian classics, international favorites, and seamless
+            hospitality at FOOD CITY RESTAURANT.
+          </p>
+          <div class="d-flex flex-wrap gap-3">
+            <a href="menu.html" class="btn fc-btn-gold px-4 py-2">Explore Menu</a>
+            <a href="reservations.html" class="btn btn-outline-light px-4 py-2">Reserve a Table</a>
+            <a href="order.html" class="btn btn-outline-warning px-4 py-2">Order Delivery</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Signature Dishes (Cream Surface Contrast) -->
+  <section class="fc-section fc-surface-cream">
+    <div class="container" style="max-width: var(--fc-container-max);">
+      <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2">
+        <div>
+          <p class="fc-eyebrow mb-1">Signature Plates</p>
+          <h2 class="fc-font-display fw-bold mb-0" style="font-size: var(--fc-text-2xl);">
+            Ghanaian &amp; International Highlights
+          </h2>
+        </div>
+        <a href="menu.html" class="btn btn-dark btn-sm px-3 py-2">View Full Menu</a>
+      </div>
+
+      <div class="row g-4">
+        <div class="col-12 col-sm-6 col-lg-3">
+          <div class="fc-card-cream p-3 h-100 d-flex flex-column">
+            <img
+              src="assets/images/food/ghanaian/jollof-grilled-chicken.jpg"
+              alt="Jollof Rice with Grilled Chicken"
+              class="fc-dish-img mb-3"
+            />
+            <h3 class="h6 fw-bold mb-1">Jollof &amp; Grilled Chicken</h3>
+            <p class="small mb-3" style="color: var(--fc-text-on-light-muted);">
+              Smoky party rice, flame-grilled chicken, kelewele, and shito.
+            </p>
+            <div class="mt-auto d-flex justify-content-between align-items-center">
+              <span class="fc-price">GHS 125</span>
+              <button
+                type="button"
+                class="btn btn-sm fc-btn-gold"
+                data-add-item="Jollof & Grilled Chicken"
+                data-price="125"
+              >
+                Add
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-12 col-sm-6 col-lg-3">
+          <div class="fc-card-cream p-3 h-100 d-flex flex-column">
+            <img
+              src="assets/images/food/ghanaian/banku-grilled-tilapia.jpg"
+              alt="Banku with Grilled Tilapia"
+              class="fc-dish-img mb-3"
+            />
+            <h3 class="h6 fw-bold mb-1">Banku &amp; Grilled Tilapia</h3>
+            <p class="small mb-3" style="color: var(--fc-text-on-light-muted);">
+              Charcoal-grilled tilapia with black shito, pepper, and lime.
+            </p>
+            <div class="mt-auto d-flex justify-content-between align-items-center">
+              <span class="fc-price">GHS 160</span>
+              <button
+                type="button"
+                class="btn btn-sm fc-btn-gold"
+                data-add-item="Banku & Grilled Tilapia"
+                data-price="160"
+              >
+                Add
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-12 col-sm-6 col-lg-3">
+          <div class="fc-card-cream p-3 h-100 d-flex flex-column">
+            <img
+              src="assets/images/food/international/beef-burger-fries.jpg"
+              alt="Beef Burger with Fries"
+              class="fc-dish-img mb-3"
+            />
+            <h3 class="h6 fw-bold mb-1">Signature Beef Burger</h3>
+            <p class="small mb-3" style="color: var(--fc-text-on-light-muted);">
+              Brioche bun, aged cheddar, crisp slaw, and seasoned fries.
+            </p>
+            <div class="mt-auto d-flex justify-content-between align-items-center">
+              <span class="fc-price">GHS 145</span>
+              <button
+                type="button"
+                class="btn btn-sm fc-btn-gold"
+                data-add-item="Signature Beef Burger"
+                data-price="145"
+              >
+                Add
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-12 col-sm-6 col-lg-3">
+          <div class="fc-card-cream p-3 h-100 d-flex flex-column">
+            <img
+              src="assets/images/food/drinks/sobolo.jpg"
+              alt="Chilled Sobolo"
+              class="fc-dish-img mb-3"
+            />
+            <h3 class="h6 fw-bold mb-1">Spiced Sobolo</h3>
+            <p class="small mb-3" style="color: var(--fc-text-on-light-muted);">
+              Hibiscus infusion steeped with ginger, cloves, and citrus.
+            </p>
+            <div class="mt-auto d-flex justify-content-between align-items-center">
+              <span class="fc-price">GHS 35</span>
+              <button
+                type="button"
+                class="btn btn-sm fc-btn-gold"
+                data-add-item="Spiced Sobolo"
+                data-price="35"
+              >
+                Add
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Feast & Clickable Service Banners -->
+  <section class="fc-section fc-surface-charcoal">
+    <div class="container" style="max-width: var(--fc-container-max);">
+      <div class="row g-4 mb-4">
+        <div class="col-12">
+          <img
+            src="assets/images/banners/hero-feast.jpg"
+            alt="Panoramic Ghanaian banquet spread"
+            class="fc-banner-img"
+          />
+        </div>
+      </div>
+      <div class="row g-4">
+        <div class="col-md-6">
+          <a href="order.html" class="fc-card-dark fc-card-link p-3 h-100">
+            <img
+              src="assets/images/banners/promo-delivery.jpg"
+              alt="FOOD CITY delivery dispatch"
+              class="fc-promo-img mb-3"
+            />
+            <div class="d-flex justify-content-between align-items-center">
+              <h3 class="h5 fc-font-display fw-bold mb-1">Fast Citywide Delivery</h3>
+              <span class="small fw-semibold" style="color: var(--fc-gold);">Order Now &rarr;</span>
+            </div>
+            <p class="small mb-0" style="color: var(--fc-text-on-dark-muted);">
+              Hot tamper-evident packaging from our kitchen straight to your door across Accra.
+            </p>
+          </a>
+        </div>
+        <div class="col-md-6">
+          <a href="events.html" class="fc-card-dark fc-card-link p-3 h-100">
+            <img
+              src="assets/images/banners/promo-events.jpg"
+              alt="VIP private dining celebration"
+              class="fc-promo-img mb-3"
+            />
+            <div class="d-flex justify-content-between align-items-center">
+              <h3 class="h5 fc-font-display fw-bold mb-1">Private Dining &amp; Events</h3>
+              <span class="small fw-semibold" style="color: var(--fc-gold);">Request Quote &rarr;</span>
+            </div>
+            <p class="small mb-0" style="color: var(--fc-text-on-dark-muted);">
+              Custom tasting menus for executive dinners, milestones, and banquets.
+            </p>
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Hospitality Footer -->
+  <footer class="fc-footer py-5">
+    <div class="container" style="max-width: var(--fc-container-max);">
+      <div class="row g-4 pb-4 border-bottom border-secondary">
+        <div class="col-lg-5">
+          <div class="d-flex align-items-center gap-2 mb-3">
+            <img
+              src="assets/images/branding/brand-icon.jpg"
+              alt="Food City icon"
+              style="width: 38px; height: 38px; object-fit: cover; border-radius: 6px;"
+            />
+            <span class="fc-font-display fs-5 fw-bold" style="color: var(--fc-gold);">
+              FOOD CITY RESTAURANT
+            </span>
+          </div>
+          <p class="small mb-2">Oxford Street, Osu, Accra &bull; Dine-In, Pickup &amp; Citywide Delivery</p>
+          <p class="small mb-1"><strong>Hours:</strong> Daily, 10:00 AM &ndash; 11:00 PM</p>
+          <p class="small mb-0"><strong>Reservations &amp; Dispatch:</strong> +233 30 278 4410 &bull; hello@foodcity.gh</p>
+        </div>
+
+        <div class="col-6 col-lg-3">
+          <h3 class="h6 text-uppercase fw-bold mb-3" style="color: var(--fc-gold); letter-spacing: 0.1em;">
+            Explore
+          </h3>
+          <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
+            <li><a href="menu.html">Full Menu</a></li>
+            <li><a href="order.html">Order &amp; Delivery</a></li>
+            <li><a href="reservations.html">Reserve a Table</a></li>
+            <li><a href="events.html">Private Dining &amp; Events</a></li>
+          </ul>
+        </div>
+
+        <div class="col-6 col-lg-4">
+          <h3 class="h6 text-uppercase fw-bold mb-3" style="color: var(--fc-gold); letter-spacing: 0.1em;">
+            Operations
+          </h3>
+          <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
+            <li><a href="login.html?role=staff">Staff / POS Portal</a></li>
+            <li><a href="login.html?role=manager">Manager Portal</a></li>
+            <li><a href="login.html?role=customer">Customer Account</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="d-flex flex-column flex-sm-row justify-content-between align-items-center pt-3 gap-2 small">
+        <span>&copy; 2026 FOOD CITY RESTAURANT. All rights reserved.</span>
+        <span>Osu, Accra, Ghana</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Bootstrap 5 JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+  <!-- Shared State & Role Switcher -->
+  <script src="assets/js/store.js"></script>
+  <script>
+    document.getElementById('fcNavMount').innerHTML = fcNavHTML('home');
+    fcBindRoleSwitcher();
+
+    document.querySelectorAll('[data-add-item]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        fcAddToCart(btn.dataset.addItem, Number(btn.dataset.price));
+        btn.textContent = 'Added';
+        setTimeout(() => {
+          btn.textContent = 'Add';
+        }, 900);
+      });
+    });
+  </script>
+</body>
+</html>

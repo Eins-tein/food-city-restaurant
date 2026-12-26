@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In | FOOD CITY RESTAURANT</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/tokens.css" />
+  <style>
+    .fc-auth-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 1rem;
+    }
+    .fc-auth-card {
+      width: 100%;
+      max-width: 460px;
+    }
+    .fc-brand-logo {
+      height: 48px;
+      width: auto;
+      border-radius: var(--fc-radius-sm);
+    }
+    .fc-role-tab.is-active {
+      background-color: var(--fc-gold, #c69749);
+      color: #171717;
+      border-color: var(--fc-gold, #c69749);
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body class="fc-theme-dark">
+  <div class="fc-auth-wrap">
+    <div class="fc-card-dark fc-auth-card p-4 p-md-5">
+      <div class="text-center mb-4">
+        <a href="index.html">
+          <img src="assets/images/branding/logo-light.jpg" alt="FOOD CITY RESTAURANT" class="fc-brand-logo mb-3" />
+        </a>
+        <h1 class="h3 fc-font-display fw-bold mb-1" id="authTitle">Sign In</h1>
+        <p class="small mb-0" style="color: var(--fc-text-on-dark-muted);" id="authSubtitle">
+          Access your FOOD CITY RESTAURANT account
+        </p>
+      </div>
+
+      <!-- Role Tabs -->
+      <div class="d-grid grid-cols-3 gap-2 mb-4" style="display: grid; grid-template-columns: repeat(3, 1fr);" role="tablist" aria-label="Account role">
+        <button type="button" class="btn btn-sm btn-outline-light fc-role-tab" data-role="customer">Customer</button>
+        <button type="button" class="btn btn-sm btn-outline-light fc-role-tab" data-role="staff">Staff / POS</button>
+        <button type="button" class="btn btn-sm btn-outline-light fc-role-tab" data-role="manager">Manager</button>
+      </div>
+
+      <div id="authAlert" class="alert alert-danger small d-none" role="alert"></div>
+
+      <!-- Sign In Form -->
+      <form id="loginForm">
+        <div class="mb-3">
+          <label class="form-label small" for="loginEmail">Email Address</label>
+          <input id="loginEmail" type="email" class="form-control bg-dark text-light border-secondary" required placeholder="you@example.com" />
+        </div>
+        <div class="mb-3">
+          <label class="form-label small" for="loginPassword">Password</label>
+          <input id="loginPassword" type="password" class="form-control bg-dark text-light border-secondary" required placeholder="Enter password" />
+        </div>
+        <button type="submit" class="btn fc-btn-gold w-100 py-2" id="loginSubmitBtn">Sign In</button>
+      </form>
+
+      <!-- Register Form (Customer & Staff Only) -->
+      <form id="registerForm" class="d-none">
+        <div class="mb-3">
+          <label class="form-label small" for="regName">Full Name</label>
+          <input id="regName" type="text" class="form-control bg-dark text-light border-secondary" required placeholder="e.g. Akua Mensah" />
+        </div>
+        <div class="mb-3">
+          <label class="form-label small" for="regEmail">Email Address</label>
+          <input id="regEmail" type="email" class="form-control bg-dark text-light border-secondary" required placeholder="you@example.com" />
+        </div>
+        <div class="mb-3">
+          <label class="form-label small" for="regPhone">Phone Number</label>
+          <input id="regPhone" type="tel" class="form-control bg-dark text-light border-secondary" required placeholder="+233 24 000 0000" />
+        </div>
+        <div class="mb-3">
+          <label class="form-label small" for="regPassword">Create Password</label>
+          <input id="regPassword" type="password" minlength="6" class="form-control bg-dark text-light border-secondary" required placeholder="At least 6 characters" />
+        </div>
+        <button type="submit" class="btn fc-btn-gold w-100 py-2">Create Account</button>
+      </form>
+
+      <div id="toggleRow" class="text-center mt-3 small">
+        <span style="color: var(--fc-text-on-dark-muted);" id="togglePrompt">New here?</span>
+        <button type="button" class="btn btn-link btn-sm p-0 text-warning fw-semibold" id="toggleModeBtn">
+          Create an account
+        </button>
+      </div>
+
+      <p id="managerNote" class="small text-center mt-3 mb-0 d-none" style="color: var(--fc-text-on-dark-muted);">
+        Manager access is restricted to the single owner account.
+      </p>
+
+      <div class="text-center mt-4">
+        <a href="index.html" class="small text-decoration-none" style="color: var(--fc-text-on-dark-muted);">
+          &larr; Back to Restaurant Home
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/js/store.js"></script>
+  <script>
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      const validRoles = ['customer', 'staff', 'manager'];
+      const queryRole = (params.get('role') || '').toLowerCase();
+      let selectedRole = validRoles.includes(queryRole) ? queryRole : 'customer';
+      let isRegisterMode = false;
+
+      const roleTabs = Array.from(document.querySelectorAll('.fc-role-tab'));
+      const loginForm = document.getElementById('loginForm');
+      const registerForm = document.getElementById('registerForm');
+      const toggleRow = document.getElementById('toggleRow');
+      const toggleModeBtn = document.getElementById('toggleModeBtn');
+      const managerNote = document.getElementById('managerNote');
+      const authAlert = document.getElementById('authAlert');
+
+      function showError(msg) {
+        authAlert.textContent = msg;
+        authAlert.classList.remove('d-none');
+      }
+
+      function clearError() {
+        authAlert.classList.add('d-none');
+        authAlert.textContent = '';
+      }
+
+      function renderAuthState() {
+        clearError();
+
+        roleTabs.forEach((btn) => {
+          const isSelected = btn.dataset.role === selectedRole;
+          btn.classList.toggle('is-active', isSelected);
+          btn.classList.toggle('btn-outline-light', !isSelected);
+          btn.setAttribute('aria-selected', String(isSelected));
+        });
+
+        const isManager = selectedRole === 'manager';
+        if (isManager) {
+          isRegisterMode = false;
+        }
+
+        loginForm.classList.toggle('d-none', isRegisterMode);
+        registerForm.classList.toggle('d-none', !isRegisterMode);
+        toggleRow.classList.toggle('d-none', isManager);
+        managerNote.classList.toggle('d-none', !isManager);
+
+        const roleLabel =
+          selectedRole === 'staff' ? 'Staff / POS' : selectedRole === 'manager' ? 'Manager' : 'Customer';
+
+        document.getElementById('authTitle').textContent = isRegisterMode
+          ? `Create ${roleLabel} Account`
+          : `${roleLabel} Sign In`;
+
+        document.getElementById('authSubtitle').textContent = isManager
+          ? 'Re-enter owner credentials to open Manager Dashboard'
+          : `Sign in to continue to ${roleLabel} features`;
+
+        document.getElementById('togglePrompt').textContent = isRegisterMode
+          ? 'Already have an account?'
+          : 'New here?';
+        toggleModeBtn.textContent = isRegisterMode ? 'Sign in instead' : 'Create an account';
+
+        const emailInput = document.getElementById('loginEmail');
+        if (isManager && !emailInput.value) {
+          emailInput.placeholder = 'manager@foodcity.gh';
+        } else if (selectedRole === 'staff' && !emailInput.value) {
+          emailInput.placeholder = 'staff@foodcity.gh';
+        } else if (!emailInput.value) {
+          emailInput.placeholder = 'you@example.com';
+        }
+      }
+
+      function completeLoginRedirect(role) {
+        if (role === 'manager') {
+          if (typeof FC_MGR_UNLOCK_KEY !== 'undefined') {
+            sessionStorage.setItem(FC_MGR_UNLOCK_KEY, '1');
+          } else {
+            sessionStorage.setItem('fc_mgr_unlock_once', '1');
+          }
+          window.location.href = 'manager.html';
+          return;
+        }
+        if (role === 'staff') {
+          window.location.href = 'pos.html';
+          return;
+        }
+        const nextParam = params.get('next');
+        const safeNext = nextParam && !nextParam.includes('login.html') ? nextParam : 'menu.html';
+        window.location.href = safeNext;
+      }
+
+      roleTabs.forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          selectedRole = btn.dataset.role;
+          renderAuthState();
+        });
+      });
+
+      toggleModeBtn.addEventListener('click', () => {
+        if (selectedRole === 'manager') return;
+        isRegisterMode = !isRegisterMode;
+        renderAuthState();
+      });
+
+      loginForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const email = document.getElementById('loginEmail').value;
+        const password = document.getElementById('loginPassword').value;
+        const res = fcLogin(email, password, selectedRole);
+        if (!res.ok) {
+          showError(res.error);
+          return;
+        }
+        completeLoginRedirect(res.user.role);
+      });
+
+      registerForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const res = fcRegister({
+          name: document.getElementById('regName').value,
+          email: document.getElementById('regEmail').value,
+          phone: document.getElementById('regPhone').value,
+          password: document.getElementById('regPassword').value,
+          role: selectedRole,
+        });
+        if (!res.ok) {
+          showError(res.error);
+          return;
+        }
+        completeLoginRedirect(res.user.role);
+      });
+
+      renderAuthState();
+    })();
+  </script>
+</body>
+</html>

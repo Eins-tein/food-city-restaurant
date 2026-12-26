@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Staff POS Terminal | FOOD CITY RESTAURANT</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/tokens.css" />
+
+  <style>
+    .fc-navbar {
+      background-color: rgba(23, 23, 23, 0.96);
+      border-bottom: 1px solid var(--fc-charcoal-border);
+    }
+    .fc-brand-logo {
+      height: 44px;
+      width: auto;
+      object-fit: contain;
+      border-radius: var(--fc-radius-sm);
+    }
+    .fc-mono {
+      font-family: var(--fc-font-mono);
+    }
+    .fc-pos-tile {
+      background: var(--fc-charcoal);
+      border: 1px solid var(--fc-charcoal-border);
+      border-radius: var(--fc-radius-sm);
+      cursor: pointer;
+      transition: border-color var(--fc-transition), transform var(--fc-transition);
+    }
+    .fc-pos-tile:hover {
+      border-color: var(--fc-gold);
+      transform: translateY(-2px);
+    }
+    .fc-pos-img {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body class="fc-theme-dark">
+  <div id="fcNavMount"></div>
+
+  <main class="container py-4" style="max-width: var(--fc-container-max);">
+    <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2">
+      <div>
+        <p class="text-uppercase small fw-bold mb-1" style="color: var(--fc-gold); letter-spacing: 0.14em;">
+          Staff / Cashier Operations
+        </p>
+        <h1 class="fc-font-display fw-bold mb-0">Point of Sale (POS) &amp; Order Queue</h1>
+      </div>
+      <div class="btn-group btn-group-sm" role="group">
+        <button type="button" class="btn fc-btn-gold" data-pos-cat="all">All</button>
+        <button type="button" class="btn btn-outline-light" data-pos-cat="ghanaian">Ghanaian</button>
+        <button type="button" class="btn btn-outline-light" data-pos-cat="international">International</button>
+        <button type="button" class="btn btn-outline-light" data-pos-cat="drinks">Drinks</button>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <!-- Left: Quick-Add POS Grid -->
+      <div class="col-lg-8">
+        <div class="fc-card-dark p-3">
+          <div id="posGrid" class="row g-3"></div>
+        </div>
+      </div>
+
+      <!-- Right: Active Ticket -->
+      <div class="col-lg-4">
+        <div class="fc-card-dark p-3 mb-4">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h5 fc-font-display fw-bold mb-0">Current Ticket</h2>
+            <button id="posClearBtn" type="button" class="btn btn-sm btn-outline-secondary">Clear</button>
+          </div>
+
+          <div class="row g-2 mb-3">
+            <div class="col-7">
+              <label class="form-label small mb-1">Table / Label</label>
+              <input id="posTable" type="text" class="form-control form-control-sm bg-dark text-light border-secondary" value="Table 04 (Dine-In)" />
+            </div>
+            <div class="col-5">
+              <label class="form-label small mb-1">Type</label>
+              <select id="posType" class="form-select form-select-sm bg-dark text-light border-secondary">
+                <option value="Dine-In">Dine-In</option>
+                <option value="Pickup">Pickup</option>
+                <option value="Delivery">Delivery</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="posTicketMount" class="mb-3" style="max-height: 240px; overflow-y: auto;"></div>
+
+          <div class="d-flex justify-content-between fw-bold border-top border-secondary pt-2 mb-3">
+            <span>Total Due</span>
+            <span id="posTotalVal" class="fc-mono" style="color: var(--fc-gold);">GHS 0.00</span>
+          </div>
+
+          <label class="form-label small mb-1">Payment Method</label>
+          <select id="posPayment" class="form-select form-select-sm bg-dark text-light border-secondary mb-3">
+            <option value="Card / POS">Card / POS</option>
+            <option value="Mobile Money">Mobile Money</option>
+            <option value="Cash">Cash</option>
+          </select>
+
+          <button id="posSubmitBtn" type="button" class="btn fc-btn-gold w-100 py-2">Send to Kitchen &amp; Record Sale</button>
+          <div id="posAlert" class="alert alert-success small mt-3 mb-0 d-none"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom: Live Kitchen & Delivery Queue -->
+    <div class="fc-card-dark p-4 mt-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h5 fc-font-display fw-bold mb-0">Live Order &amp; Kitchen Queue</h2>
+        <span class="small" style="color: var(--fc-text-on-dark-muted);">Synced with Customer &amp; Manager views</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-dark table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Order ID</th>
+              <th>Customer / Table</th>
+              <th>Type</th>
+              <th>Payment</th>
+              <th class="text-end">Total</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="posQueueBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+  
+  
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="assets/js/store.js"></script>
+  <script>
+    document.getElementById('fcNavMount').innerHTML = fcNavHTML('pos');
+    fcBindRoleSwitcher();
+    if (!fcRequireRole('staff')) throw new Error('Staff login required');
+
+    let posCat = 'all';
+    let posTicket = [];
+
+    function renderPosGrid() {
+      const items = FC_MENU.filter((i) => posCat === 'all' || i.category === posCat);
+      document.getElementById('posGrid').innerHTML = items
+        .map(
+          (i) => `
+          <div class="col-6 col-md-4 col-xl-3">
+            <div class="fc-pos-tile p-2 h-100" onclick="addPosItem('${i.name.replace(/'/g, "\\'")}', ${i.price})">
+              <img src="${i.image}" alt="${i.name}" class="fc-pos-img mb-2" />
+              <div class="small fw-semibold lh-sm mb-1">${i.name}</div>
+              <div class="small fc-mono" style="color: var(--fc-gold);">${fcFormatGHS(i.price)}</div>
+            </div>
+          </div>`
+        )
+        .join('');
+    }
+
+    function addPosItem(name, price) {
+      const found = posTicket.find((i) => i.name === name);
+      if (found) found.qty += 1;
+      else posTicket.push({ name, price, qty: 1 });
+      renderPosTicket();
+    }
+
+    function changePosQty(idx, delta) {
+      posTicket[idx].qty += delta;
+      if (posTicket[idx].qty <= 0) posTicket.splice(idx, 1);
+      renderPosTicket();
+    }
+
+    function renderPosTicket() {
+      const mount = document.getElementById('posTicketMount');
+      if (!posTicket.length) {
+        mount.innerHTML = `<p class="small mb-0" style="color: var(--fc-text-on-dark-muted);">Tap a dish to start a ticket.</p>`;
+      } else {
+        mount.innerHTML = posTicket
+          .map(
+            (i, idx) => `
+            <div class="d-flex justify-content-between align-items-center py-2 border-bottom border-secondary small">
+              <div class="pe-2">
+                <div class="fw-semibold">${i.name}</div>
+                <div class="fc-mono" style="color: var(--fc-text-on-dark-muted);">${fcFormatGHS(i.price)}</div>
+              </div>
+              <div class="d-flex align-items-center gap-1">
+                <button type="button" class="btn btn-sm btn-outline-light py-0 px-2" onclick="changePosQty(${idx}, -1)">-</button>
+                <span class="fc-mono px-1">${i.qty}</span>
+                <button type="button" class="btn btn-sm btn-outline-light py-0 px-2" onclick="changePosQty(${idx}, 1)">+</button>
+              </div>
+            </div>`
+          )
+          .join('');
+      }
+      const total = posTicket.reduce((s, i) => s + i.price * i.qty, 0);
+      document.getElementById('posTotalVal').textContent = fcFormatGHS(total);
+    }
+
+    function renderQueue() {
+      const orders = fcRead(FC_STORAGE.ORDERS, []);
+      const statuses = ['Received', 'Preparing', 'Rider Assigned', 'Out for Delivery', 'Completed'];
+      document.getElementById('posQueueBody').innerHTML = orders
+        .map(
+          (o, idx) => `
+          <tr>
+            <td class="fc-mono" style="color: var(--fc-gold);">${o.id}</td>
+            <td>${o.customer}</td>
+            <td>${o.type}</td>
+            <td>${o.payment}</td>
+            <td class="text-end fc-mono">${fcFormatGHS(o.total)}</td>
+            <td style="min-width: 170px;">
+              <select class="form-select form-select-sm bg-dark text-light border-secondary" onchange="updateOrderStatus(${idx}, this.value)">
+                ${statuses.map((s) => `<option value="${s}" ${o.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+              </select>
+            </td>
+          </tr>`
+        )
+        .join('');
+    }
+
+    function updateOrderStatus(idx, status) {
+      const orders = fcRead(FC_STORAGE.ORDERS, []);
+      if (orders[idx]) {
+        orders[idx].status = status;
+        fcWrite(FC_STORAGE.ORDERS, orders);
+        fcDeductStockForItems(posTicket);
+      }
+    }
+
+    document.getElementById('posClearBtn').addEventListener('click', () => {
+      posTicket = [];
+      renderPosTicket();
+    });
+
+    document.getElementById('posSubmitBtn').addEventListener('click', () => {
+      if (!posTicket.length) {
+        alert('Add at least one item to the POS ticket.');
+        return;
+      }
+      const type = document.getElementById('posType').value;
+      const total = posTicket.reduce((s, i) => s + i.price * i.qty, 0);
+      const newOrder = {
+        id: `POS-${Math.floor(1050 + Math.random() * 8900)}`,
+        customer: document.getElementById('posTable').value.trim() || 'Walk-In Guest',
+        type,
+        address: type === 'Delivery' ? 'POS Dispatch' : type,
+        phone: '-',
+        payment: document.getElementById('posPayment').value,
+        status: 'Preparing',
+        rider: type === 'Delivery' ? 'Assigning...' : '-',
+        total,
+        items: [...posTicket],
+        createdAt: 'Just now',
+      };
+      const orders = fcRead(FC_STORAGE.ORDERS, []);
+      orders.unshift(newOrder);
+      fcWrite(FC_STORAGE.ORDERS, orders);
+
+      const alertBox = document.getElementById('posAlert');
+      alertBox.textContent = `Ticket ${newOrder.id} sent to kitchen (${fcFormatGHS(total)}).`;
+      alertBox.classList.remove('d-none');
+      setTimeout(() => alertBox.classList.add('d-none'), 3000);
+
+      posTicket = [];
+      renderPosTicket();
+      renderQueue();
+    });
+
+    document.querySelectorAll('[data-pos-cat]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        posCat = btn.dataset.posCat;
+        document.querySelectorAll('[data-pos-cat]').forEach((b) => {
+          b.classList.toggle('fc-btn-gold', b === btn);
+          b.classList.toggle('btn-outline-light', b !== btn);
+        });
+        renderPosGrid();
+      });
+    });
+
+    renderPosGrid();
+    renderPosTicket();
+    renderQueue();
+  </script>
+</body>
+</html>

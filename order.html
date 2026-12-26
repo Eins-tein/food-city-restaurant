@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Order &amp; Citywide Delivery | FOOD CITY RESTAURANT</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/tokens.css" />
+
+  <style>
+    .fc-navbar {
+      background-color: rgba(23, 23, 23, 0.96);
+      border-bottom: 1px solid var(--fc-charcoal-border);
+    }
+    .fc-brand-logo {
+      height: 44px;
+      width: auto;
+      object-fit: contain;
+      border-radius: var(--fc-radius-sm);
+    }
+    .fc-mono {
+      font-family: var(--fc-font-mono);
+    }
+    @media print {
+      .no-print, #fcNavMount { display: none !important; }
+      body { background: #fff !important; color: #000 !important; }
+      .fc-card-dark { border: 1px solid #ccc !important; box-shadow: none !important; }
+    }
+  </style>
+</head>
+<body class="fc-theme-dark">
+  <div id="fcNavMount"></div>
+
+  <main class="container py-5" style="max-width: var(--fc-container-max);">
+    <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2 no-print">
+      <div>
+        <p class="text-uppercase small fw-bold mb-1" style="color: var(--fc-gold); letter-spacing: 0.14em;">
+          Customer Ordering &amp; Dispatch
+        </p>
+        <h1 class="fc-font-display fw-bold mb-0">Order Online &amp; Citywide Delivery</h1>
+      </div>
+      <a href="menu.html" class="btn btn-outline-light btn-sm">+ Add More Dishes</a>
+    </div>
+
+    <div id="opsClosedBanner" class="alert alert-warning d-none mb-4 no-print" role="alert"></div>
+
+    <div class="row g-4">
+      <!-- Left: Cart & Checkout -->
+      <div class="col-lg-7 no-print">
+        <div class="fc-card-dark p-4 mb-4">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h5 fc-font-display fw-bold mb-0">Your Order Basket</h2>
+            <button id="clearCartBtn" type="button" class="btn btn-sm btn-outline-secondary">Clear</button>
+          </div>
+          <div id="cartItemsMount" class="table-responsive"></div>
+        </div>
+
+        <form id="orderForm" class="fc-card-dark p-4">
+          <h2 class="h5 fc-font-display fw-bold mb-3">Fulfillment &amp; Payment</h2>
+
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label class="form-label small" for="orderType">Order Type</label>
+              <select id="orderType" class="form-select bg-dark text-light border-secondary">
+                <option value="Delivery" selected>Citywide Delivery</option>
+                <option value="Pickup">Pickup (Counter)</option>
+                <option value="Dine-In">Dine-In Table</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small" for="custName">Customer Name</label>
+              <input id="custName" type="text" class="form-control bg-dark text-light border-secondary" required placeholder="e.g. Akua Mensah" />
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small" for="custPhone">Phone (MoMo / SMS)</label>
+              <input id="custPhone" type="tel" class="form-control bg-dark text-light border-secondary" required placeholder="+233 24 555 0199" />
+            </div>
+
+            <div class="col-md-8" id="addressGroup">
+              <label class="form-label small" for="custAddress">Delivery Address (Accra)</label>
+              <input id="custAddress" type="text" class="form-control bg-dark text-light border-secondary" placeholder="e.g. Cantonments Rd, Osu, Accra" />
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small" for="paymentMethod">Payment Method</label>
+              <select id="paymentMethod" class="form-select bg-dark text-light border-secondary">
+                <option value="Mobile Money">Mobile Money (MTN / Telecel)</option>
+                <option value="Card">Card (Visa / Mastercard)</option>
+                <option value="Cash on Delivery">Cash on Delivery</option>
+              </select>
+            </div>
+
+            <!-- Mobile Money Details -->
+            <div class="col-12" id="momoFields">
+              <div class="p-3 rounded" style="background: var(--fc-charcoal); border: 1px solid var(--fc-charcoal-border);">
+                <div class="row g-2">
+                  <div class="col-sm-5">
+                    <label class="form-label small mb-1" for="momoNetwork">Network</label>
+                    <select id="momoNetwork" class="form-select form-select-sm bg-dark text-light border-secondary">
+                      <option value="MTN MoMo">MTN MoMo</option>
+                      <option value="Telecel Cash">Telecel Cash</option>
+                      <option value="AT Money">AT Money</option>
+                    </select>
+                  </div>
+                  <div class="col-sm-7">
+                    <label class="form-label small mb-1" for="momoNumber">MoMo Wallet Number</label>
+                    <input id="momoNumber" type="tel" class="form-control form-control-sm bg-dark text-light border-secondary" placeholder="024 000 0000" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card Details (Masked Preview Only) -->
+            <div class="col-12 d-none" id="cardFields">
+              <div class="p-3 rounded" style="background: var(--fc-charcoal); border: 1px solid var(--fc-charcoal-border);">
+                <div class="row g-2">
+                  <div class="col-sm-6">
+                    <label class="form-label small mb-1" for="cardLast4">Last 4 Digits (Preview)</label>
+                    <input id="cardLast4" type="text" maxlength="4" pattern="\d{4}" class="form-control form-control-sm bg-dark text-light border-secondary" placeholder="4242" />
+                  </div>
+                  <div class="col-sm-6">
+                    <label class="form-label small mb-1" for="cardHolder">Name on Card</label>
+                    <input id="cardHolder" type="text" class="form-control form-control-sm bg-dark text-light border-secondary" placeholder="Cardholder name" />
+                  </div>
+                </div>
+                <div class="small mt-2" style="color: var(--fc-text-on-dark-muted);">
+                  Full card tokenization runs through your payment gateway in Phase 2.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <hr class="border-secondary my-4" />
+
+          <div class="d-flex justify-content-between small mb-1">
+            <span style="color: var(--fc-text-on-dark-muted);">Subtotal</span>
+            <span id="subtotalVal" class="fc-mono">GHS 0.00</span>
+          </div>
+          <div class="d-flex justify-content-between small mb-2">
+            <span style="color: var(--fc-text-on-dark-muted);">Delivery / Rider Fee</span>
+            <span id="deliveryFeeVal" class="fc-mono">GHS 25.00</span>
+          </div>
+          <div class="d-flex justify-content-between fw-bold fs-5 mb-4">
+            <span>Total</span>
+            <span id="totalVal" class="fc-mono" style="color: var(--fc-gold);">GHS 25.00</span>
+          </div>
+
+          <button id="placeOrderBtn" type="submit" class="btn fc-btn-gold w-100 py-2">
+            Pay &amp; Request Dispatch
+          </button>
+
+          <!-- MoMo Prompt Approval Step -->
+          <div id="momoApprovalBox" class="p-3 rounded mt-3 d-none" style="background: var(--fc-charcoal); border: 1px solid var(--fc-gold);">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <strong class="small text-uppercase" style="color: var(--fc-gold); letter-spacing: 0.08em;">
+                Approve Mobile Money Prompt
+              </strong>
+              <span id="momoRefBadge" class="badge bg-warning text-dark fc-mono"></span>
+            </div>
+            <p id="momoPromptSummary" class="small mb-3"></p>
+            <div class="d-flex gap-2">
+              <button id="confirmMomoBtn" type="button" class="btn btn-sm fc-btn-gold flex-grow-1">
+                I Have Approved Prompt
+              </button>
+              <button id="cancelMomoBtn" type="button" class="btn btn-sm btn-outline-secondary">
+                Edit Wallet
+              </button>
+            </div>
+          </div>
+
+          <div id="orderAlert" class="alert alert-success mt-3 d-none" role="alert"></div>
+        </form>
+      </div>
+
+      <!-- Right: Receipt + Live Orders -->
+      <div class="col-lg-5">
+        <div id="receiptCard" class="fc-card-dark p-4 mb-4 d-none">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h2 class="h5 fc-font-display fw-bold mb-0">Order Receipt</h2>
+            <button type="button" class="btn btn-sm btn-outline-light no-print" onclick="window.print()">Print</button>
+          </div>
+          <div id="receiptBody" class="small"></div>
+        </div>
+
+        <div class="fc-card-dark p-4 no-print">
+          <h2 class="h5 fc-font-display fw-bold mb-3">Live Orders &amp; Rider Status</h2>
+          <div id="liveOrdersMount" class="d-flex flex-column gap-3"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="assets/js/store.js"></script>
+  <script>
+    if (!fcRequireAnyLogin()) throw new Error('Login required');
+    document.getElementById('fcNavMount').innerHTML = fcNavHTML('order');
+    fcBindRoleSwitcher();
+
+    const session = fcGetSession();
+    if (session) {
+      document.getElementById('custName').value = session.name || '';
+      document.getElementById('custPhone').value = session.phone || '';
+    }
+
+    const DELIVERY_FEE = 25;
+    let pendingMomoDraft = null;
+
+    function getFee() {
+      return document.getElementById('orderType').value === 'Delivery' ? DELIVERY_FEE : 0;
+    }
+
+    function syncOpsGate() {
+      const canOrder = fcCanCustomerOrder();
+      const ops = fcGetOpsSettings();
+      const banner = document.getElementById('opsClosedBanner');
+      const btn = document.getElementById('placeOrderBtn');
+      if (!canOrder) {
+        banner.textContent = `Ordering paused: ${ops.holidayNote}`;
+        banner.classList.remove('d-none');
+        btn.disabled = true;
+      } else {
+        banner.classList.add('d-none');
+        btn.disabled = false;
+      }
+    }
+
+    function hideMomoApproval() {
+      pendingMomoDraft = null;
+      document.getElementById('momoApprovalBox').classList.add('d-none');
+    }
+
+    function syncPaymentFields() {
+      const method = document.getElementById('paymentMethod').value;
+      document.getElementById('momoFields').classList.toggle('d-none', method !== 'Mobile Money');
+      document.getElementById('cardFields').classList.toggle('d-none', method !== 'Card');
+      hideMomoApproval();
+    }
+
+    function renderCart() {
+      const cart = fcGetCart();
+      const mount = document.getElementById('cartItemsMount');
+      if (!cart.length) {
+        mount.innerHTML = `<p class="mb-0" style="color: var(--fc-text-on-dark-muted);">Your basket is empty. <a href="menu.html" class="text-warning">Browse the menu</a> to add dishes.</p>`;
+      } else {
+        mount.innerHTML = `
+          <table class="table table-dark table-sm align-middle mb-0">
+            <thead>
+              <tr><th>Item</th><th class="text-center">Qty</th><th class="text-end">Line Total</th><th></th></tr>
+            </thead>
+            <tbody>
+              ${cart.map((item, idx) => `
+                <tr>
+                  <td>${item.name}</td>
+                  <td class="text-center">
+                    <button type="button" class="btn btn-sm btn-outline-light py-0 px-2" onclick="changeQty(${idx}, -1)">-</button>
+                    <span class="mx-2 fc-mono">${item.qty}</span>
+                    <button type="button" class="btn btn-sm btn-outline-light py-0 px-2" onclick="changeQty(${idx}, 1)">+</button>
+                  </td>
+                  <td class="text-end fc-mono">${fcFormatGHS(item.price * item.qty)}</td>
+                  <td class="text-end">
+                    <button type="button" class="btn btn-sm text-danger p-0" onclick="removeItem(${idx})">&times;</button>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>`;
+      }
+
+      const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
+      const fee = cart.length ? getFee() : 0;
+      document.getElementById('subtotalVal').textContent = fcFormatGHS(subtotal);
+      document.getElementById('deliveryFeeVal').textContent = fcFormatGHS(fee);
+      document.getElementById('totalVal').textContent = fcFormatGHS(subtotal + fee);
+      fcUpdateCartBadges();
+    }
+
+    function changeQty(idx, delta) {
+      const cart = fcGetCart();
+      cart[idx].qty += delta;
+      if (cart[idx].qty <= 0) cart.splice(idx, 1);
+      fcWrite(FC_STORAGE.CART, cart);
+      hideMomoApproval();
+      renderCart();
+    }
+
+    function removeItem(idx) {
+      const cart = fcGetCart();
+      cart.splice(idx, 1);
+      fcWrite(FC_STORAGE.CART, cart);
+      hideMomoApproval();
+      renderCart();
+    }
+
+    function renderLiveOrders() {
+      const orders = fcRead(FC_STORAGE.ORDERS, []);
+      const mount = document.getElementById('liveOrdersMount');
+      mount.innerHTML = orders.map((o) => `
+        <div class="p-3 rounded" style="background: var(--fc-charcoal); border: 1px solid var(--fc-charcoal-border);">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <strong class="fc-mono" style="color: var(--fc-gold);">${o.id}</strong>
+            <span class="badge bg-warning text-dark">${o.status}</span>
+          </div>
+          <div class="small">${o.customer} &bull; <strong>${o.type}</strong></div>
+          <div class="small" style="color: var(--fc-text-on-dark-muted);">${o.address || 'Counter'} &bull; ${o.payment}</div>
+          <div class="small fc-mono mt-1" style="color: var(--fc-text-on-dark-muted);">Ref: ${o.paymentRef || 'PENDING'}</div>
+          <div class="d-flex justify-content-between small mt-2">
+            <span>Rider: ${o.rider || 'Assigning...'}</span>
+            <span class="fc-mono">${fcFormatGHS(o.total)}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderReceipt(order) {
+      const card = document.getElementById('receiptCard');
+      const body = document.getElementById('receiptBody');
+      body.innerHTML = `
+        <div class="fc-mono mb-2" style="color: var(--fc-gold);">Order: ${order.id} &bull; Ref: ${order.paymentRef}</div>
+        <div><strong>Customer:</strong> ${order.customer} (${order.phone})</div>
+        <div><strong>Fulfillment:</strong> ${order.type} — ${order.address}</div>
+        <div><strong>Payment:</strong> ${order.payment} (${order.paymentStatus || 'Confirmed'})</div>
+        <hr class="border-secondary my-2" />
+        ${order.items.map((i) => `<div class="d-flex justify-content-between"><span>${i.qty} &times; ${i.name}</span><span class="fc-mono">${fcFormatGHS(i.price * i.qty)}</span></div>`).join('')}
+        <hr class="border-secondary my-2" />
+        <div class="d-flex justify-content-between fw-bold"><span>Total Paid / Due</span><span class="fc-mono">${fcFormatGHS(order.total)}</span></div>
+      `;
+      card.classList.remove('d-none');
+    }
+
+    function finalizeOrder(draft) {
+      const orders = fcRead(FC_STORAGE.ORDERS, []);
+      orders.unshift(draft);
+      fcWrite(FC_STORAGE.ORDERS, orders);
+      fcDeductStockForItems(draft.items);
+      fcWrite(FC_STORAGE.CART, []);
+      hideMomoApproval();
+
+      const alertBox = document.getElementById('orderAlert');
+      alertBox.textContent = `Order ${draft.id} confirmed (${draft.paymentRef}). Stock updated automatically.`;
+      alertBox.classList.remove('d-none');
+
+      renderReceipt(draft);
+      renderCart();
+      renderLiveOrders();
+    }
+
+    document.getElementById('orderType').addEventListener('change', () => {
+      const isDelivery = document.getElementById('orderType').value === 'Delivery';
+      document.getElementById('addressGroup').style.display = isDelivery ? '' : 'none';
+      hideMomoApproval();
+      renderCart();
+    });
+
+    document.getElementById('paymentMethod').addEventListener('change', syncPaymentFields);
+
+    document.getElementById('clearCartBtn').addEventListener('click', () => {
+      fcWrite(FC_STORAGE.CART, []);
+      hideMomoApproval();
+      renderCart();
+    });
+
+    document.getElementById('cancelMomoBtn').addEventListener('click', () => {
+      hideMomoApproval();
+      document.getElementById('momoNumber').focus();
+    });
+
+    document.getElementById('confirmMomoBtn').addEventListener('click', () => {
+      if (!pendingMomoDraft) return;
+      finalizeOrder({
+        ...pendingMomoDraft,
+        paymentStatus: 'MoMo Approved',
+      });
+    });
+
+    document.getElementById('orderForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!fcCanCustomerOrder()) {
+        alert(fcGetOpsSettings().holidayNote);
+        return;
+      }
+
+      const cart = fcGetCart();
+      if (!cart.length) {
+        alert('Add at least one dish from the Menu before placing an order.');
+        return;
+      }
+
+      const paymentMethod = document.getElementById('paymentMethod').value;
+      const momoNetwork = document.getElementById('momoNetwork').value;
+      const momoNumber = document.getElementById('momoNumber').value.trim();
+      const cardLast4 = document.getElementById('cardLast4').value.trim();
+
+      if (paymentMethod === 'Mobile Money' && !momoNumber) {
+        alert('Enter your Mobile Money wallet number to continue.');
+        return;
+      }
+
+      const type = document.getElementById('orderType').value;
+      const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
+      const fee = type === 'Delivery' ? DELIVERY_FEE : 0;
+      const total = subtotal + fee;
+      const refPrefix = paymentMethod === 'Mobile Money' ? 'MOMO' : paymentMethod === 'Card' ? 'CARD' : 'CASH';
+      const paymentRef = `${refPrefix}-${Math.floor(100000 + Math.random() * 899999)}`;
+
+      const draft = {
+        id: `FC-${Math.floor(1050 + Math.random() * 8900)}`,
+        customer: document.getElementById('custName').value.trim(),
+        phone: document.getElementById('custPhone').value.trim(),
+        type,
+        address: type === 'Delivery' ? (document.getElementById('custAddress').value.trim() || 'Osu, Accra') : type,
+        payment: paymentMethod === 'Mobile Money'
+          ? `${momoNetwork} (${momoNumber})`
+          : paymentMethod === 'Card'
+            ? `Card •••• ${cardLast4 || '0000'}`
+            : 'Cash on Delivery',
+        paymentRef,
+        paymentStatus: paymentMethod === 'Cash on Delivery' ? 'Collect on Delivery' : 'Paid',
+        status: type === 'Delivery' ? 'Rider Assigned' : 'Received',
+        rider: type === 'Delivery' ? 'Rider #07 (Kojo)' : '-',
+        total,
+        items: cart,
+        createdAt: 'Just now',
+      };
+
+      if (paymentMethod === 'Mobile Money') {
+        pendingMomoDraft = draft;
+        document.getElementById('momoRefBadge').textContent = paymentRef;
+        document.getElementById('momoPromptSummary').textContent =
+          `A ${momoNetwork} approval prompt for ${fcFormatGHS(total)} is ready for ${momoNumber}. Approve on your phone, then click "I Have Approved Prompt" to save order ${draft.id}.`;
+        document.getElementById('momoApprovalBox').classList.remove('d-none');
+        return;
+      }
+
+      finalizeOrder(draft);
+    });
+
+    syncOpsGate();
+    syncPaymentFields();
+    renderCart();
+    renderLiveOrders();
+  </script>
+</body>
+</html>

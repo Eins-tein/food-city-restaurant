@@ -1,0 +1,25 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Food City Restaurant</title>
+</head>
+<body>
+  <h1>Food City Restaurant</h1>
+  <button id="load-menu">Load Menu</button>
+  <ul id="menu-list"></ul>
+
+  <script>
+    const API_BASE = "http://127.0.0.1:8000/api";
+    document.getElementById("load-menu").addEventListener("click", async () => {
+      const res = await fetch(`${API_BASE}/menu/items/`, { credentials: "include" });
+      const data = await res.json();
+      const list = document.getElementById("menu-list");
+      list.innerHTML = data.map(item =>
+        `<li><strong>${item.name}</strong> (${item.category_name}) - ${item.price}</li>`
+      ).join("");
+    });
+  </script>
+</body>
+</html>
