@@ -142,6 +142,7 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+STATICFILES_DIRS = [REPO_DIR]
 STORAGES = {
     "default": {
         "BACKEND": "django.core.files.storage.FileSystemStorage",
@@ -162,6 +163,7 @@ MAILERS = {
 }
 
 CORS_ALLOWED_ORIGINS = [
+    'https://food-city-restaurant-1.onrender.com',
     'http://127.0.0.1:5500',
     'http://localhost:5500',
 ]

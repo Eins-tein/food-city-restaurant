@@ -1,15 +1,34 @@
 ﻿from django.contrib import admin
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
+from django.shortcuts import render
 from django.urls import include, path
 from django.views.generic import TemplateView
+
+ALLOWED_PAGES = {
+    "index.html",
+    "menu.html",
+    "order.html",
+    "pos.html",
+    "reservations.html",
+    "events.html",
+    "login.html",
+    "manager.html",
+}
 
 
 def health_check(request):
     return JsonResponse({"status": "ok", "service": "FOOD CITY RESTAURANT"})
 
 
+def page_view(request, page_name):
+    if page_name not in ALLOWED_PAGES:
+        raise Http404("Page not found")
+    return render(request, page_name)
+
+
 urlpatterns = [
     path("", TemplateView.as_view(template_name="index.html"), name="home"),
+    path("<str:page_name>", page_view, name="html-page"),
     path("admin/", admin.site.urls),
     path("api/health/", health_check, name="health"),
     path("api-auth/", include("rest_framework.urls")),
