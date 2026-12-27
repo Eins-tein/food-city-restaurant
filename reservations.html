@@ -198,6 +198,15 @@
       renderReservations();
     });
 
+    const resSession = fcGetSession();
+if (resSession && !document.getElementById('resName').value) {
+  document.getElementById('resName').value = resSession.name || '';
+}
+const resDateEl = document.getElementById('resDate');
+if (resDateEl && !resDateEl.value) {
+  resDateEl.value = new Date().toISOString().split('T')[0];
+}
+
     renderReservations();
   </script>
 </body>

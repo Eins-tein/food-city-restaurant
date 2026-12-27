@@ -79,12 +79,16 @@ function fcSeedDemoData() {
       {
         id: 'FC-1043',
         customer: 'Efua Darko',
+        customerEmail: 'customer@foodcity.gh',
         type: 'Delivery',
         address: 'Labone Crescent, Accra',
+        geoLink: '',
         phone: '+233 24 000 1199',
         payment: 'MTN MoMo',
         paymentRef: 'MOMO-409112',
+        paymentStatus: 'Sandbox Pending',
         status: 'Pending Approval',
+        customerConfirmed: false,
         rider: 'Assigning after approval',
         total: 185,
         items: [{ name: 'Jollof & Grilled Chicken', price: 125, qty: 1 }, { name: 'Fresh Pineapple Juice', price: 35, qty: 1 }],
@@ -93,12 +97,16 @@ function fcSeedDemoData() {
       {
         id: 'FC-1041',
         customer: 'Kwame Mensah',
+        customerEmail: 'kwame@example.com',
         type: 'Delivery',
         address: 'Oxford St, Osu, Accra',
+        geoLink: '',
         phone: '+233 24 000 1122',
         payment: 'Mobile Money',
         paymentRef: 'MOMO-408810',
+        paymentStatus: 'Paid',
         status: 'Out for Delivery',
+        customerConfirmed: false,
         rider: 'Rider #04 (Yaw)',
         total: 285,
         items: [{ name: 'Jollof & Grilled Chicken', price: 125, qty: 2 }, { name: 'Spiced Sobolo', price: 35, qty: 1 }],
@@ -107,12 +115,16 @@ function fcSeedDemoData() {
       {
         id: 'FC-1042',
         customer: 'Table 06 (Dine-In)',
+        customerEmail: '',
         type: 'Dine-In',
         address: 'Main Dining Hall',
+        geoLink: '',
         phone: '-',
         payment: 'Card / POS',
         paymentRef: 'CARD-408845',
-        status: 'Preparing',
+        paymentStatus: 'Paid',
+        status: 'Ready',
+        customerConfirmed: false,
         rider: '-',
         total: 160,
         items: [{ name: 'Banku & Grilled Tilapia', price: 160, qty: 1 }],
@@ -143,25 +155,44 @@ function fcGetOrderCounts() {
   const orders = fcRead(FC_STORAGE.ORDERS, []);
   const pending = orders.filter((o) => fcIsPendingOrderStatus(o.status)).length;
   const unpending = orders.length - pending;
-  const active = orders.filter((o) => /approved|preparing|rider|delivery/i.test(o.status || '')).length;
+  const active = orders.filter((o) => /approved|preparing|ready|rider|delivery/i.test(o.status || '')).length;
   return { total: orders.length, pending, unpending, active };
 }
 
-function fcApproveOrder(index) {
+function fcSetOrderStatus(index, status) {
   const orders = fcRead(FC_STORAGE.ORDERS, []);
-  if (!orders[index]) return orders;
-  orders[index].status = 'Approved';
-  if (orders[index].type === 'Delivery' && (!orders[index].rider || /assigning/i.test(orders[index].rider))) {
-    orders[index].rider = 'Rider #07 (Kojo)';
+  const order = orders[index];
+  if (!order) return orders;
+
+  const actor = fcGetSession();
+  order.status = status;
+  order.updatedBy = actor ? `${actor.name} (${actor.role})` : 'System';
+
+  if (status === 'Approved' && order.type === 'Delivery' && (!order.rider || /assigning/i.test(order.rider))) {
+    order.rider = 'Rider #07 (Kojo)';
   }
+  if (status === 'Cancelled' || status === 'Rejected') {
+    order.rider = '-';
+  }
+
   fcWrite(FC_STORAGE.ORDERS, orders);
   return orders;
 }
 
+function fcApproveOrder(index) {
+  return fcSetOrderStatus(index, 'Approved');
+}
+
 function fcRejectOrder(index) {
+  return fcSetOrderStatus(index, 'Rejected');
+}
+
+function fcConfirmCustomerReceipt(index) {
   const orders = fcRead(FC_STORAGE.ORDERS, []);
-  if (!orders[index]) return orders;
-  orders[index].status = 'Rejected';
+  const order = orders[index];
+  if (!order) return orders;
+  order.customerConfirmed = true;
+  order.status = 'Completed';
   fcWrite(FC_STORAGE.ORDERS, orders);
   return orders;
 }
@@ -244,7 +275,8 @@ function fcToggleTheme() {
 
 /* ---- Shared Navigation & Role Switcher ---- */
 function fcNavHTML(activePage) {
-  const role = localStorage.getItem(FC_STORAGE.ROLE) || 'customer';
+  const session = fcGetSession();
+  const role = session ? session.role : (localStorage.getItem(FC_STORAGE.ROLE) || 'customer');
   const theme = fcGetTheme();
   const links = [
     { href: 'index.html', label: 'Home', key: 'home' },
@@ -252,7 +284,7 @@ function fcNavHTML(activePage) {
     { href: 'order.html', label: 'Order & Delivery', key: 'order' },
     { href: 'reservations.html', label: 'Reservations', key: 'reservations' },
     { href: 'events.html', label: 'Events', key: 'events' },
-    { href: 'pos.html', label: 'POS', key: 'pos' },
+    { href: 'pos.html', label: 'POS / Chef', key: 'pos' },
     { href: 'manager.html', label: 'Manager', key: 'manager' },
   ];
 
@@ -262,6 +294,15 @@ function fcNavHTML(activePage) {
         `<li class="nav-item"><a class="nav-link ${activePage === l.key ? 'active text-warning' : ''}" href="${l.href}">${l.label}</a></li>`
     )
     .join('');
+
+  const authControls = session
+    ? `
+      <span class="badge bg-secondary text-light small px-2 py-2">
+        ${session.name} (${session.role.toUpperCase()})
+      </span>
+      <button id="fcLogoutBtn" type="button" class="btn btn-outline-danger btn-sm px-2">Logout</button>
+    `
+    : `<a href="login.html" class="btn btn-outline-warning btn-sm px-3">Sign In</a>`;
 
   return `
   <nav class="navbar navbar-expand-lg navbar-dark fc-navbar sticky-top">
@@ -278,9 +319,10 @@ function fcNavHTML(activePage) {
           <button id="fcThemeToggle" type="button" class="btn btn-outline-light btn-sm px-2">${theme === 'light' ? 'Dark' : 'Light'}</button>
           <select id="fcRoleSelect" class="form-select form-select-sm bg-dark text-light border-secondary" style="width:auto;" aria-label="Switch Role View">
             <option value="customer" ${role === 'customer' ? 'selected' : ''}>Customer View</option>
-            <option value="pos" ${role === 'pos' ? 'selected' : ''}>Staff / POS View</option>
+            <option value="pos" ${role === 'pos' ? 'selected' : ''}>Staff / Chef View</option>
             <option value="manager" ${role === 'manager' ? 'selected' : ''}>Manager View</option>
           </select>
+          ${authControls}
           <a href="order.html" class="btn fc-btn-gold btn-sm px-3">Cart (<span data-cart-count>0</span>)</a>
         </div>
       </div>
@@ -292,6 +334,9 @@ function fcBindRoleSwitcher() {
   fcApplyTheme(fcGetTheme());
   const themeBtn = document.getElementById('fcThemeToggle');
   if (themeBtn) themeBtn.addEventListener('click', fcToggleTheme);
+
+  const logoutBtn = document.getElementById('fcLogoutBtn');
+  if (logoutBtn) logoutBtn.addEventListener('click', fcLogout);
 
   const sel = document.getElementById('fcRoleSelect');
   if (!sel) return;
@@ -350,7 +395,7 @@ function fcSeedAuth() {
   if (!hasStaff) {
     users.push({
       id: 'STF-001',
-      name: 'Front Desk POS',
+      name: 'Head Chef / POS',
       email: 'staff@foodcity.gh',
       phone: '+233 24 000 0002',
       password: 'Staff@2026',

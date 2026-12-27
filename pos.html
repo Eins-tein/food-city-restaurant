@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Staff POS Terminal | FOOD CITY RESTAURANT</title>
+  <title>Staff POS &amp; Chef Terminal | FOOD CITY RESTAURANT</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -91,15 +91,19 @@
     <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2">
       <div>
         <p class="text-uppercase small fw-bold mb-1" style="color: var(--fc-gold); letter-spacing: 0.14em;">
-          Staff / Assistant &amp; Cashier Operations
+          Staff / Chef &amp; Cashier Operations
         </p>
-        <h1 class="fc-font-display fw-bold mb-0">Point of Sale (POS) &amp; Order Queue</h1>
+        <h1 class="fc-font-display fw-bold mb-0">Point of Sale (POS) &amp; Live Queue</h1>
+        <div id="posDutyBanner" class="small mt-1" style="color: var(--fc-text-on-dark-muted);"></div>
       </div>
-      <div class="btn-group btn-group-sm" role="group">
-        <button type="button" class="btn fc-btn-gold" data-pos-cat="all">All</button>
-        <button type="button" class="btn btn-outline-light" data-pos-cat="ghanaian">Ghanaian</button>
-        <button type="button" class="btn btn-outline-light" data-pos-cat="international">International</button>
-        <button type="button" class="btn btn-outline-light" data-pos-cat="drinks">Drinks</button>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <button id="posRefreshBtn" type="button" class="btn btn-outline-light btn-sm">Refresh Queue</button>
+        <div class="btn-group btn-group-sm" role="group">
+          <button type="button" class="btn fc-btn-gold" data-pos-cat="all">All</button>
+          <button type="button" class="btn btn-outline-light" data-pos-cat="ghanaian">Ghanaian</button>
+          <button type="button" class="btn btn-outline-light" data-pos-cat="international">International</button>
+          <button type="button" class="btn btn-outline-light" data-pos-cat="drinks">Drinks</button>
+        </div>
       </div>
     </div>
 
@@ -149,7 +153,7 @@
 
           <div class="row g-2 mb-3">
             <div class="col-7">
-              <label class="form-label small mb-1" for="posTable">Table / Label</label>
+              <label class="form-label small mb-1" for="posTable">Table / Guest Label</label>
               <input id="posTable" type="text" class="form-control form-control-sm bg-dark text-light border-secondary" value="Table 04 (Dine-In)" />
             </div>
             <div class="col-5">
@@ -160,6 +164,15 @@
                 <option value="Delivery">Delivery</option>
               </select>
             </div>
+          </div>
+
+          <div id="posAddressWrap" class="mb-3 d-none">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <label class="form-label small mb-0" for="posAddress">Delivery Address <span class="text-danger">*</span></label>
+              <button type="button" id="posGpsBtn" class="btn btn-sm btn-outline-warning py-0 px-2">Use GPS</button>
+            </div>
+            <input id="posAddress" type="text" class="form-control form-control-sm bg-dark text-light border-secondary" placeholder="Street / landmark in Accra" />
+            <input id="posGeoLink" type="hidden" value="" />
           </div>
 
           <div id="posTicketMount" class="mb-3" style="max-height: 240px; overflow-y: auto;"></div>
@@ -186,14 +199,14 @@
     <div class="fc-card-dark p-4 mt-4">
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h2 class="h5 fc-font-display fw-bold mb-0">Live Order &amp; Kitchen Queue</h2>
-        <span class="small" style="color: var(--fc-text-on-dark-muted);">Approve pending customer orders or update kitchen stages</span>
+        <span class="small" style="color: var(--fc-text-on-dark-muted);">Approve/decline customer orders or update Preparing / Ready stages</span>
       </div>
       <div class="table-responsive">
         <table class="table table-dark table-hover align-middle mb-0">
           <thead>
             <tr>
               <th>Order ID</th>
-              <th>Customer / Table</th>
+              <th>Customer / Location</th>
               <th>Type</th>
               <th>Payment</th>
               <th class="text-end">Total</th>
@@ -214,11 +227,20 @@
     fcBindRoleSwitcher();
     if (!fcRequireRole('staff')) throw new Error('Staff login required');
 
+    const staffSession = fcGetSession();
+    document.getElementById('posDutyBanner').textContent =
+      `Active Staff / Chef on Duty: ${staffSession ? staffSession.name : 'Staff'} — synced with live customer order queue.`;
+
     let posCat = 'all';
     let posTicket = [];
 
-    function isPendingStatus(status) {
-      return /pending|received/i.test(status || '');
+    function syncPosAddressGate() {
+      const isDelivery = document.getElementById('posType').value === 'Delivery';
+      document.getElementById('posAddressWrap').classList.toggle('d-none', !isDelivery);
+      if (!isDelivery) {
+        document.getElementById('posAddress').value = '';
+        document.getElementById('posGeoLink').value = '';
+      }
     }
 
     function renderPosGrid() {
@@ -278,34 +300,39 @@
 
     function renderQueue() {
       const orders = fcRead(FC_STORAGE.ORDERS, []);
-      const pending = orders.filter((o) => isPendingStatus(o.status)).length;
-      const unpending = orders.length - pending;
-      const active = orders.filter((o) => /approved|preparing|rider|delivery/i.test(o.status || '')).length;
+      const counts = fcGetOrderCounts();
 
-      document.getElementById('posPendingCount').textContent = pending;
-      document.getElementById('posUnpendingCount').textContent = unpending;
-      document.getElementById('posActiveCount').textContent = active;
-      document.getElementById('posTotalCount').textContent = orders.length;
+      document.getElementById('posPendingCount').textContent = counts.pending;
+      document.getElementById('posUnpendingCount').textContent = counts.unpending;
+      document.getElementById('posActiveCount').textContent = counts.active;
+      document.getElementById('posTotalCount').textContent = counts.total;
 
-      const statuses = ['Pending Approval', 'Approved', 'Preparing', 'Rider Assigned', 'Out for Delivery', 'Completed', 'Rejected'];
+      const statuses = ['Pending Approval', 'Approved', 'Preparing', 'Ready', 'Rider Assigned', 'Out for Delivery', 'Completed', 'Rejected', 'Cancelled'];
       document.getElementById('posQueueBody').innerHTML = orders
         .map(
           (o, idx) => `
           <tr>
             <td class="fc-mono" style="color: var(--fc-gold);">${o.id}</td>
-            <td>${o.customer}</td>
+            <td>
+              <div class="fw-semibold">${o.customer}</div>
+              <div class="small" style="color: var(--fc-text-on-dark-muted);">
+                ${o.address || '-'}
+                ${o.geoLink ? `&bull; <a href="${o.geoLink}" target="_blank" class="text-warning">Map</a>` : ''}
+              </div>
+            </td>
             <td>${o.type}</td>
             <td>${o.payment}</td>
             <td class="text-end fc-mono">${fcFormatGHS(o.total)}</td>
             <td class="text-nowrap">
               ${
-                isPendingStatus(o.status)
+                fcIsPendingOrderStatus(o.status)
                   ? `
                     <button type="button" class="btn btn-sm btn-success py-0 px-2 me-1" onclick="approveOrder(${idx})">Approve</button>
-                    <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="rejectOrder(${idx})">Reject</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="rejectOrder(${idx})">Decline</button>
                   `
-                  : `<span class="badge ${/reject/i.test(o.status) ? 'bg-danger' : 'bg-success'}">${o.status}</span>`
+                  : `<span class="badge ${/reject|cancel/i.test(o.status) ? 'bg-danger' : 'bg-success'}">${o.status}</span>`
               }
+              ${o.customerConfirmed ? `<span class="badge bg-info text-dark ms-1">Client Confirmed</span>` : ''}
             </td>
             <td style="min-width: 170px;">
               <select class="form-select form-select-sm bg-dark text-light border-secondary" onchange="updateOrderStatus(${idx}, this.value)">
@@ -318,32 +345,37 @@
     }
 
     function approveOrder(idx) {
-      const orders = fcRead(FC_STORAGE.ORDERS, []);
-      if (!orders[idx]) return;
-      orders[idx].status = 'Approved';
-      if (orders[idx].type === 'Delivery' && (!orders[idx].rider || orders[idx].rider.includes('Assigning'))) {
-        orders[idx].rider = 'Rider #07 (Kojo)';
-      }
-      fcWrite(FC_STORAGE.ORDERS, orders);
+      fcApproveOrder(idx);
       renderQueue();
     }
 
     function rejectOrder(idx) {
-      const orders = fcRead(FC_STORAGE.ORDERS, []);
-      if (!orders[idx]) return;
-      orders[idx].status = 'Rejected';
-      fcWrite(FC_STORAGE.ORDERS, orders);
+      fcRejectOrder(idx);
       renderQueue();
     }
 
     function updateOrderStatus(idx, status) {
-      const orders = fcRead(FC_STORAGE.ORDERS, []);
-      if (orders[idx]) {
-        orders[idx].status = status;
-        fcWrite(FC_STORAGE.ORDERS, orders);
-        renderQueue();
-      }
+      fcSetOrderStatus(idx, status);
+      renderQueue();
     }
+
+    document.getElementById('posType').addEventListener('change', syncPosAddressGate);
+
+    document.getElementById('posGpsBtn').addEventListener('click', () => {
+      if (!navigator.geolocation) return;
+      navigator.geolocation.getCurrentPosition((pos) => {
+        const lat = pos.coords.latitude.toFixed(6);
+        const lng = pos.coords.longitude.toFixed(6);
+        document.getElementById('posGeoLink').value = `https://www.google.com/maps?q=${lat},${lng}`;
+        const inp = document.getElementById('posAddress');
+        if (!inp.value.trim()) inp.value = `GPS Pin: ${lat}, ${lng}`;
+      });
+    });
+
+    document.getElementById('posRefreshBtn').addEventListener('click', renderQueue);
+    window.addEventListener('storage', (e) => {
+      if (e.key === FC_STORAGE.ORDERS) renderQueue();
+    });
 
     document.getElementById('posClearBtn').addEventListener('click', () => {
       posTicket = [];
@@ -356,15 +388,28 @@
         return;
       }
       const type = document.getElementById('posType').value;
+      const address = document.getElementById('posAddress').value.trim();
+      const geoLink = document.getElementById('posGeoLink').value.trim();
+      if (type === 'Delivery' && !address) {
+        alert('Enter a delivery address or click "Use GPS" for POS delivery tickets.');
+        document.getElementById('posAddress').focus();
+        return;
+      }
+
       const total = posTicket.reduce((s, i) => s + i.price * i.qty, 0);
       const newOrder = {
         id: `POS-${Math.floor(1050 + Math.random() * 8900)}`,
         customer: document.getElementById('posTable').value.trim() || 'Walk-In Guest',
+        customerEmail: '',
         type,
-        address: type === 'Delivery' ? 'POS Dispatch' : type,
+        address: type === 'Delivery' ? address : type,
+        geoLink: type === 'Delivery' ? geoLink : '',
         phone: '-',
         payment: document.getElementById('posPayment').value,
+        paymentRef: `POS-${Math.floor(100000 + Math.random() * 899999)}`,
+        paymentStatus: 'Recorded at POS',
         status: 'Preparing',
+        customerConfirmed: false,
         rider: type === 'Delivery' ? 'Rider #07 (Kojo)' : '-',
         total,
         items: [...posTicket],
@@ -381,6 +426,8 @@
       setTimeout(() => alertBox.classList.add('d-none'), 3000);
 
       posTicket = [];
+      document.getElementById('posAddress').value = '';
+      document.getElementById('posGeoLink').value = '';
       renderPosTicket();
       renderQueue();
     });
@@ -396,6 +443,7 @@
       });
     });
 
+    syncPosAddressGate();
     renderPosGrid();
     renderPosTicket();
     renderQueue();

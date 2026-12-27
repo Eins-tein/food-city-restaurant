@@ -101,7 +101,7 @@
     </div>
 
     <!-- Dynamic Live KPIs -->
-    <div class="row g-3 mb-4">
+    <div class="row g-3 mb-3">
       <div class="col-6 col-lg-2">
         <div class="fc-card-dark p-3 h-100">
           <div class="small" style="color: var(--fc-text-on-dark-muted);">Live Revenue</div>
@@ -136,6 +136,28 @@
         <div class="fc-card-dark p-3 h-100">
           <div class="small" style="color: var(--fc-text-on-dark-muted);">Restock Budget</div>
           <div id="kpiRestockCost" class="fc-kpi-val fw-bold mt-1">GHS 0.00</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- End-of-Day Sales Analytics -->
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-lg-4">
+        <div class="fc-card-dark p-3 h-100">
+          <div class="small" style="color: var(--fc-text-on-dark-muted);">Average Order Value</div>
+          <div id="kpiAvgOrder" class="fc-kpi-val fw-bold mt-1">GHS 0.00</div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-4">
+        <div class="fc-card-dark p-3 h-100">
+          <div class="small" style="color: var(--fc-text-on-dark-muted);">Total Items Sold</div>
+          <div id="kpiItemsSold" class="fc-kpi-val fw-bold mt-1">0</div>
+        </div>
+      </div>
+      <div class="col-12 col-lg-4">
+        <div class="fc-card-dark p-3 h-100">
+          <div class="small" style="color: var(--fc-text-on-dark-muted);">Best-Selling Dish</div>
+          <div id="kpiBestSeller" class="fs-5 fw-bold mt-1" style="color: var(--fc-gold);">—</div>
         </div>
       </div>
     </div>
@@ -230,11 +252,7 @@
     });
 
     const RIDERS = ['-', 'Rider #04 (Yaw)', 'Rider #07 (Kojo)', 'Rider #11 (Abena)'];
-    const STATUSES = ['Pending Approval', 'Approved', 'Preparing', 'Rider Assigned', 'Out for Delivery', 'Completed', 'Rejected'];
-
-    function isPendingStatus(status) {
-      return /pending|received/i.test(status || '');
-    }
+    const STATUSES = ['Pending Approval', 'Approved', 'Preparing', 'Ready', 'Rider Assigned', 'Out for Delivery', 'Completed', 'Rejected', 'Cancelled'];
 
     function renderDashboard() {
       const orders = fcRead(FC_STORAGE.ORDERS, []);
@@ -242,9 +260,22 @@
       const events = fcRead(FC_STORAGE.EVENTS, []);
       const inventory = fcRead(FC_STORAGE.INVENTORY, []);
 
-      const revenue = orders.reduce((sum, o) => sum + Number(o.total || 0), 0);
-      const pendingOrders = orders.filter((o) => isPendingStatus(o.status)).length;
-      const unpendingOrders = orders.length - pendingOrders;
+      const validOrders = orders.filter((o) => !/reject|cancel/i.test(o.status || ''));
+      const revenue = validOrders.reduce((sum, o) => sum + Number(o.total || 0), 0);
+      const avgOrder = validOrders.length ? revenue / validOrders.length : 0;
+
+      const dishCounts = {};
+      let itemsSold = 0;
+      validOrders.forEach((o) => {
+        (o.items || []).forEach((item) => {
+          const qty = Number(item.qty || 1);
+          itemsSold += qty;
+          dishCounts[item.name] = (dishCounts[item.name] || 0) + qty;
+        });
+      });
+      const bestEntry = Object.entries(dishCounts).sort((a, b) => b[1] - a[1])[0];
+
+      const counts = fcGetOrderCounts();
 
       let criticalCount = 0;
       let restockBudget = 0;
@@ -263,13 +294,17 @@
         : `PAUSED: ${ops.holidayNote} Customers cannot place orders.`;
 
       document.getElementById('kpiRevenue').textContent = fcFormatGHS(revenue);
-      document.getElementById('kpiPendingOrders').textContent = pendingOrders;
-      document.getElementById('kpiUnpendingOrders').textContent = unpendingOrders;
-      document.getElementById('kpiOrders').textContent = orders.length;
+      document.getElementById('kpiPendingOrders').textContent = counts.pending;
+      document.getElementById('kpiUnpendingOrders').textContent = counts.unpending;
+      document.getElementById('kpiOrders').textContent = counts.total;
       document.getElementById('kpiStockAlerts').textContent = criticalCount;
       document.getElementById('kpiRestockCost').textContent = fcFormatGHS(restockBudget);
+      document.getElementById('kpiAvgOrder').textContent = fcFormatGHS(avgOrder);
+      document.getElementById('kpiItemsSold').textContent = itemsSold;
+      document.getElementById('kpiBestSeller').textContent = bestEntry
+        ? `${bestEntry[0]} (${bestEntry[1]} sold)`
+        : '—';
 
-      // Inventory Forecast Table (sorted most urgent first)
       const sortedInv = [...inventory].sort(
         (a, b) => Number(a.stock) / Math.max(0.1, a.dailyBurn) - Number(b.stock) / Math.max(0.1, b.dailyBurn)
       );
@@ -308,7 +343,10 @@
             </td>
             <td>
               <div>${o.type}</div>
-              <div class="small" style="color: var(--fc-text-on-dark-muted);">${o.address || '-'}</div>
+              <div class="small" style="color: var(--fc-text-on-dark-muted);">
+                ${o.address || '-'}
+                ${o.geoLink ? `&bull; <a href="${o.geoLink}" target="_blank" class="text-warning">Map</a>` : ''}
+              </div>
             </td>
             <td style="min-width: 165px;">
               <select class="form-select form-select-sm bg-dark text-light border-secondary" onchange="assignRider(${idx}, this.value)">
@@ -318,13 +356,14 @@
             <td class="text-end fc-mono">${fcFormatGHS(o.total)}</td>
             <td class="text-nowrap">
               ${
-                isPendingStatus(o.status)
+                fcIsPendingOrderStatus(o.status)
                   ? `
                     <button type="button" class="btn btn-sm btn-success py-0 px-2 me-1" onclick="approveMgrOrder(${idx})">Approve</button>
-                    <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="rejectMgrOrder(${idx})">Reject</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="rejectMgrOrder(${idx})">Decline</button>
                   `
-                  : `<span class="badge ${/reject/i.test(o.status) ? 'bg-danger' : 'bg-success'}">${o.status}</span>`
+                  : `<span class="badge ${/reject|cancel/i.test(o.status) ? 'bg-danger' : 'bg-success'}">${o.status}</span>`
               }
+              ${o.customerConfirmed ? `<span class="badge bg-info text-dark ms-1">Client Confirmed</span>` : ''}
             </td>
             <td style="min-width: 165px;">
               <select class="form-select form-select-sm bg-dark text-light border-secondary" onchange="updateStatus(${idx}, this.value)">
@@ -367,21 +406,12 @@
     }
 
     function approveMgrOrder(idx) {
-      const orders = fcRead(FC_STORAGE.ORDERS, []);
-      if (!orders[idx]) return;
-      orders[idx].status = 'Approved';
-      if (orders[idx].type === 'Delivery' && (!orders[idx].rider || orders[idx].rider.includes('Assigning'))) {
-        orders[idx].rider = 'Rider #07 (Kojo)';
-      }
-      fcWrite(FC_STORAGE.ORDERS, orders);
+      fcApproveOrder(idx);
       renderDashboard();
     }
 
     function rejectMgrOrder(idx) {
-      const orders = fcRead(FC_STORAGE.ORDERS, []);
-      if (!orders[idx]) return;
-      orders[idx].status = 'Rejected';
-      fcWrite(FC_STORAGE.ORDERS, orders);
+      fcRejectOrder(idx);
       renderDashboard();
     }
 
@@ -415,12 +445,8 @@
     }
 
     function updateStatus(idx, status) {
-      const orders = fcRead(FC_STORAGE.ORDERS, []);
-      if (orders[idx]) {
-        orders[idx].status = status;
-        fcWrite(FC_STORAGE.ORDERS, orders);
-        renderDashboard();
-      }
+      fcSetOrderStatus(idx, status);
+      renderDashboard();
     }
 
     document.getElementById('resetDemoBtn').addEventListener('click', () => {
@@ -429,6 +455,10 @@
       });
       fcSeedDemoData();
       renderDashboard();
+    });
+
+    window.addEventListener('storage', (e) => {
+      if (e.key === FC_STORAGE.ORDERS || e.key === FC_STORAGE.INVENTORY) renderDashboard();
     });
 
     renderDashboard();

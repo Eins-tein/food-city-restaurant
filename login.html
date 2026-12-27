@@ -41,7 +41,7 @@
 <body class="fc-theme-dark">
   <div class="fc-auth-wrap">
     <div class="fc-card-dark fc-auth-card p-4 p-md-5">
-      <!-- Quick Back / Forward Controls -->
+      <!-- Quick Back / Forward & Theme Controls -->
       <div class="d-flex justify-content-between align-items-center mb-3">
         <div class="d-flex gap-2">
           <button
@@ -61,7 +61,10 @@
             Forward &rarr;
           </button>
         </div>
-        <a href="index.html" class="small text-decoration-none" style="color: var(--fc-gold);">Home</a>
+        <div class="d-flex align-items-center gap-2">
+          <button id="fcThemeToggle" type="button" class="btn btn-outline-light btn-sm px-2 py-1">Light</button>
+          <a href="index.html" class="small text-decoration-none" style="color: var(--fc-gold);">Home</a>
+        </div>
       </div>
 
       <div class="text-center mb-4">
@@ -77,7 +80,7 @@
       <!-- Role Tabs -->
       <div class="gap-2 mb-4" style="display: grid; grid-template-columns: repeat(3, 1fr);" role="tablist" aria-label="Account role">
         <button type="button" class="btn btn-sm btn-outline-light fc-role-tab" data-role="customer">Customer</button>
-        <button type="button" class="btn btn-sm btn-outline-light fc-role-tab" data-role="staff">Staff / POS</button>
+        <button type="button" class="btn btn-sm btn-outline-light fc-role-tab" data-role="staff">Staff / Chef</button>
         <button type="button" class="btn btn-sm btn-outline-light fc-role-tab" data-role="manager">Manager</button>
       </div>
 
@@ -139,6 +142,10 @@
   <script src="assets/js/store.js"></script>
   <script>
     (function () {
+      fcApplyTheme(fcGetTheme());
+      const themeBtn = document.getElementById('fcThemeToggle');
+      if (themeBtn) themeBtn.addEventListener('click', fcToggleTheme);
+
       const params = new URLSearchParams(window.location.search);
       const validRoles = ['customer', 'staff', 'manager'];
       const queryRole = (params.get('role') || '').toLowerCase();
@@ -184,7 +191,7 @@
         managerNote.classList.toggle('d-none', !isManager);
 
         const roleLabel =
-          selectedRole === 'staff' ? 'Staff / POS' : selectedRole === 'manager' ? 'Manager' : 'Customer';
+          selectedRole === 'staff' ? 'Staff / Chef' : selectedRole === 'manager' ? 'Manager' : 'Customer';
 
         document.getElementById('authTitle').textContent = isRegisterMode
           ? `Create ${roleLabel} Account`

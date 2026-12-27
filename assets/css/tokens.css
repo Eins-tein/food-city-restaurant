@@ -167,6 +167,10 @@ body.fc-theme-light .bg-dark {
   border-color: #d6cbb4 !important;
 }
 
+body.fc-theme-light .text-light {
+  color: var(--fc-text-on-light) !important;
+}
+
 body.fc-theme-light .btn-outline-light {
   color: #171717;
   border-color: #c8bda6;
