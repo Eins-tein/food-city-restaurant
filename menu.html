@@ -25,6 +25,10 @@
       object-fit: contain;
       border-radius: var(--fc-radius-sm);
     }
+    .fc-quickbar {
+      background-color: rgba(18, 18, 18, 0.94);
+      border-bottom: 1px solid var(--fc-charcoal-border);
+    }
     .fc-dish-img {
       width: 100%;
       aspect-ratio: 4 / 3;
@@ -41,11 +45,44 @@
 <body class="fc-theme-dark">
   <div id="fcNavMount"></div>
 
+  <!-- Quick Back / Forward & Flow Bar -->
+  <div class="fc-quickbar py-2">
+    <div
+      class="container d-flex flex-wrap justify-content-between align-items-center gap-2"
+      style="max-width: var(--fc-container-max);"
+    >
+      <div class="d-flex align-items-center gap-2">
+        <button
+          type="button"
+          class="btn btn-outline-light btn-sm px-2 py-1"
+          onclick="window.history.back()"
+          title="Go back"
+        >
+          &larr; Back
+        </button>
+        <button
+          type="button"
+          class="btn btn-outline-light btn-sm px-2 py-1"
+          onclick="window.history.forward()"
+          title="Go forward"
+        >
+          Forward &rarr;
+        </button>
+      </div>
+      <div class="d-flex flex-wrap align-items-center gap-2 small">
+        <a href="index.html" class="btn btn-outline-light btn-sm py-1 px-3">Home</a>
+        <a href="order.html" class="btn btn-sm fc-btn-gold py-1 px-3">Order &amp; Checkout (<span data-cart-count>0</span>)</a>
+        <a href="pos.html" class="btn btn-outline-warning btn-sm py-1 px-3">Staff / POS</a>
+        <a href="manager.html" class="btn btn-outline-light btn-sm py-1 px-3">Manager Dashboard</a>
+      </div>
+    </div>
+  </div>
+
   <main class="container py-5" style="max-width: var(--fc-container-max);">
     <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-3">
       <div>
         <p class="text-uppercase small fw-bold mb-1" style="color: var(--fc-gold); letter-spacing: 0.14em;">
-          24 Curated Items
+          24 Curated Items &bull; FOOD CITY RESTAURANT
         </p>
         <h1 class="fc-font-display fw-bold mb-0">FOOD CITY Menu</h1>
       </div>
@@ -69,6 +106,13 @@
       />
     </div>
 
+    <div id="menuToast" class="mb-4 d-none">
+      <div class="alert alert-dark border-warning d-flex flex-wrap justify-content-between align-items-center gap-2 mb-0">
+        <span id="menuToastMsg" class="small">Added to your order basket.</span>
+        <a href="order.html" class="btn btn-sm fc-btn-gold">Go to Checkout &rarr;</a>
+      </div>
+    </div>
+
     <div id="menuGrid" class="row g-4"></div>
   </main>
 
@@ -77,6 +121,7 @@
   <script>
     document.getElementById('fcNavMount').innerHTML = fcNavHTML('menu');
     fcBindRoleSwitcher();
+    fcUpdateCartBadges();
 
     let activeCategory = 'all';
 
@@ -128,6 +173,12 @@
     function addDish(name, price, btn) {
       fcAddToCart(name, price);
       btn.textContent = 'Added';
+      const toast = document.getElementById('menuToast');
+      const msg = document.getElementById('menuToastMsg');
+      if (toast && msg) {
+        msg.textContent = `${name} (${fcFormatGHS(price)}) added to your order basket.`;
+        toast.classList.remove('d-none');
+      }
       setTimeout(() => {
         btn.textContent = 'Add to Order';
       }, 900);

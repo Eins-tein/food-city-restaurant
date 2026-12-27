@@ -25,6 +25,10 @@
       object-fit: contain;
       border-radius: var(--fc-radius-sm);
     }
+    .fc-quickbar {
+      background-color: rgba(18, 18, 18, 0.94);
+      border-bottom: 1px solid var(--fc-charcoal-border);
+    }
     .fc-mono {
       font-family: var(--fc-font-mono);
     }
@@ -37,6 +41,39 @@
 </head>
 <body class="fc-theme-dark">
   <div id="fcNavMount"></div>
+
+  <!-- Quick Back / Forward & Flow Bar -->
+  <div class="fc-quickbar py-2">
+    <div
+      class="container d-flex flex-wrap justify-content-between align-items-center gap-2"
+      style="max-width: var(--fc-container-max);"
+    >
+      <div class="d-flex align-items-center gap-2">
+        <button
+          type="button"
+          class="btn btn-outline-light btn-sm px-2 py-1"
+          onclick="window.history.back()"
+          title="Go back"
+        >
+          &larr; Back
+        </button>
+        <button
+          type="button"
+          class="btn btn-outline-light btn-sm px-2 py-1"
+          onclick="window.history.forward()"
+          title="Go forward"
+        >
+          Forward &rarr;
+        </button>
+      </div>
+      <div class="d-flex flex-wrap align-items-center gap-2 small">
+        <a href="index.html" class="btn btn-outline-light btn-sm py-1 px-3">Home</a>
+        <a href="menu.html" class="btn btn-outline-light btn-sm py-1 px-3">Menu</a>
+        <a href="order.html" class="btn btn-outline-warning btn-sm py-1 px-3">Customer Order</a>
+        <a href="pos.html" class="btn btn-sm fc-btn-gold py-1 px-3">Staff / POS</a>
+      </div>
+    </div>
+  </div>
 
   <main class="container py-4" style="max-width: var(--fc-container-max);">
     <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2">
@@ -65,27 +102,39 @@
 
     <!-- Dynamic Live KPIs -->
     <div class="row g-3 mb-4">
-      <div class="col-6 col-lg-3">
+      <div class="col-6 col-lg-2">
         <div class="fc-card-dark p-3 h-100">
           <div class="small" style="color: var(--fc-text-on-dark-muted);">Live Revenue</div>
           <div id="kpiRevenue" class="fc-kpi-val fw-bold mt-1">GHS 0.00</div>
         </div>
       </div>
-      <div class="col-6 col-lg-3">
+      <div class="col-6 col-lg-2">
+        <div class="fc-card-dark p-3 h-100">
+          <div class="small" style="color: var(--fc-text-on-dark-muted);">Pending Orders</div>
+          <div id="kpiPendingOrders" class="fc-kpi-val fw-bold mt-1 text-warning">0</div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-2">
+        <div class="fc-card-dark p-3 h-100">
+          <div class="small" style="color: var(--fc-text-on-dark-muted);">Unpending Orders</div>
+          <div id="kpiUnpendingOrders" class="fc-kpi-val fw-bold mt-1 text-success">0</div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-2">
         <div class="fc-card-dark p-3 h-100">
           <div class="small" style="color: var(--fc-text-on-dark-muted);">Total Orders</div>
           <div id="kpiOrders" class="fc-kpi-val fw-bold mt-1">0</div>
         </div>
       </div>
-      <div class="col-6 col-lg-3">
+      <div class="col-6 col-lg-2">
         <div class="fc-card-dark p-3 h-100">
-          <div class="small" style="color: var(--fc-text-on-dark-muted);">Critical Stock Alerts</div>
+          <div class="small" style="color: var(--fc-text-on-dark-muted);">Stock Alerts</div>
           <div id="kpiStockAlerts" class="fc-kpi-val fw-bold mt-1 text-danger">0</div>
         </div>
       </div>
-      <div class="col-6 col-lg-3">
+      <div class="col-6 col-lg-2">
         <div class="fc-card-dark p-3 h-100">
-          <div class="small" style="color: var(--fc-text-on-dark-muted);">Est. Restock Budget</div>
+          <div class="small" style="color: var(--fc-text-on-dark-muted);">Restock Budget</div>
           <div id="kpiRestockCost" class="fc-kpi-val fw-bold mt-1">GHS 0.00</div>
         </div>
       </div>
@@ -131,6 +180,7 @@
               <th>Type &amp; Address</th>
               <th>Rider</th>
               <th class="text-end">Total</th>
+              <th>Approval</th>
               <th>Status</th>
             </tr>
           </thead>
@@ -161,6 +211,12 @@
     document.getElementById('fcNavMount').innerHTML = fcNavHTML('manager');
     fcBindRoleSwitcher();
 
+    if (!fcRequireRole('manager')) throw new Error('Manager login required');
+    if (!fcConsumeManagerUnlock()) {
+      fcRequestManagerReauth('manager.html');
+      throw new Error('Manager password re-entry required');
+    }
+
     document.getElementById('toggleStaffDutyBtn').addEventListener('click', () => {
       const ops = fcGetOpsSettings();
       fcSetOpsSettings({ staffOnDuty: !ops.staffOnDuty });
@@ -174,7 +230,11 @@
     });
 
     const RIDERS = ['-', 'Rider #04 (Yaw)', 'Rider #07 (Kojo)', 'Rider #11 (Abena)'];
-    const STATUSES = ['Received', 'Preparing', 'Rider Assigned', 'Out for Delivery', 'Completed'];
+    const STATUSES = ['Pending Approval', 'Approved', 'Preparing', 'Rider Assigned', 'Out for Delivery', 'Completed', 'Rejected'];
+
+    function isPendingStatus(status) {
+      return /pending|received/i.test(status || '');
+    }
 
     function renderDashboard() {
       const orders = fcRead(FC_STORAGE.ORDERS, []);
@@ -183,12 +243,8 @@
       const inventory = fcRead(FC_STORAGE.INVENTORY, []);
 
       const revenue = orders.reduce((sum, o) => sum + Number(o.total || 0), 0);
-
-      if (!fcRequireRole('manager')) throw new Error('Manager login required');
-    if (!fcConsumeManagerUnlock()) {
-      fcRequestManagerReauth('manager.html');
-      throw new Error('Manager password re-entry required');
-    }
+      const pendingOrders = orders.filter((o) => isPendingStatus(o.status)).length;
+      const unpendingOrders = orders.length - pendingOrders;
 
       let criticalCount = 0;
       let restockBudget = 0;
@@ -207,6 +263,8 @@
         : `PAUSED: ${ops.holidayNote} Customers cannot place orders.`;
 
       document.getElementById('kpiRevenue').textContent = fcFormatGHS(revenue);
+      document.getElementById('kpiPendingOrders').textContent = pendingOrders;
+      document.getElementById('kpiUnpendingOrders').textContent = unpendingOrders;
       document.getElementById('kpiOrders').textContent = orders.length;
       document.getElementById('kpiStockAlerts').textContent = criticalCount;
       document.getElementById('kpiRestockCost').textContent = fcFormatGHS(restockBudget);
@@ -258,6 +316,16 @@
               </select>
             </td>
             <td class="text-end fc-mono">${fcFormatGHS(o.total)}</td>
+            <td class="text-nowrap">
+              ${
+                isPendingStatus(o.status)
+                  ? `
+                    <button type="button" class="btn btn-sm btn-success py-0 px-2 me-1" onclick="approveMgrOrder(${idx})">Approve</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="rejectMgrOrder(${idx})">Reject</button>
+                  `
+                  : `<span class="badge ${/reject/i.test(o.status) ? 'bg-danger' : 'bg-success'}">${o.status}</span>`
+              }
+            </td>
             <td style="min-width: 165px;">
               <select class="form-select form-select-sm bg-dark text-light border-secondary" onchange="updateStatus(${idx}, this.value)">
                 ${STATUSES.map((s) => `<option value="${s}" ${o.status === s ? 'selected' : ''}>${s}</option>`).join('')}
@@ -296,6 +364,25 @@
             )
             .join('')
         : `<p class="small mb-0" style="color: var(--fc-text-on-dark-muted);">No event inquiries recorded.</p>`;
+    }
+
+    function approveMgrOrder(idx) {
+      const orders = fcRead(FC_STORAGE.ORDERS, []);
+      if (!orders[idx]) return;
+      orders[idx].status = 'Approved';
+      if (orders[idx].type === 'Delivery' && (!orders[idx].rider || orders[idx].rider.includes('Assigning'))) {
+        orders[idx].rider = 'Rider #07 (Kojo)';
+      }
+      fcWrite(FC_STORAGE.ORDERS, orders);
+      renderDashboard();
+    }
+
+    function rejectMgrOrder(idx) {
+      const orders = fcRead(FC_STORAGE.ORDERS, []);
+      if (!orders[idx]) return;
+      orders[idx].status = 'Rejected';
+      fcWrite(FC_STORAGE.ORDERS, orders);
+      renderDashboard();
     }
 
     function restockItem(sku) {

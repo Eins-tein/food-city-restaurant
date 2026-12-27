@@ -133,6 +133,11 @@ body.fc-theme-light .fc-navbar {
   border-bottom: 1px solid var(--fc-cream-border);
 }
 
+body.fc-theme-light .fc-quickbar {
+  background-color: rgba(246, 241, 231, 0.96) !important;
+  border-bottom: 1px solid var(--fc-cream-border);
+}
+
 body.fc-theme-light .navbar-dark .navbar-nav .nav-link {
   color: #2f2c27;
 }
@@ -170,6 +175,16 @@ body.fc-theme-light .btn-outline-light {
 body.fc-theme-light .btn-outline-light:hover {
   background-color: #171717;
   color: #fffdf8;
+}
+
+body.fc-theme-light .btn-outline-warning {
+  color: #8f6724;
+  border-color: #c69b52;
+}
+
+body.fc-theme-light .btn-outline-warning:hover {
+  background-color: #c69b52;
+  color: #171717;
 }
 
 body.fc-theme-light .fc-footer {

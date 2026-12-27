@@ -25,6 +25,10 @@
       object-fit: contain;
       border-radius: var(--fc-radius-sm);
     }
+    .fc-quickbar {
+      background-color: rgba(18, 18, 18, 0.94);
+      border-bottom: 1px solid var(--fc-charcoal-border);
+    }
     .fc-mono {
       font-family: var(--fc-font-mono);
     }
@@ -37,6 +41,39 @@
 </head>
 <body class="fc-theme-dark">
   <div id="fcNavMount"></div>
+
+  <!-- Quick Back / Forward & Flow Bar -->
+  <div class="fc-quickbar py-2 no-print">
+    <div
+      class="container d-flex flex-wrap justify-content-between align-items-center gap-2"
+      style="max-width: var(--fc-container-max);"
+    >
+      <div class="d-flex align-items-center gap-2">
+        <button
+          type="button"
+          class="btn btn-outline-light btn-sm px-2 py-1"
+          onclick="window.history.back()"
+          title="Go back"
+        >
+          &larr; Back
+        </button>
+        <button
+          type="button"
+          class="btn btn-outline-light btn-sm px-2 py-1"
+          onclick="window.history.forward()"
+          title="Go forward"
+        >
+          Forward &rarr;
+        </button>
+      </div>
+      <div class="d-flex flex-wrap align-items-center gap-2 small">
+        <a href="index.html" class="btn btn-outline-light btn-sm py-1 px-3">Home</a>
+        <a href="menu.html" class="btn btn-sm fc-btn-gold py-1 px-3">Menu</a>
+        <a href="pos.html" class="btn btn-outline-warning btn-sm py-1 px-3">Staff / POS</a>
+        <a href="manager.html" class="btn btn-outline-light btn-sm py-1 px-3">Manager Dashboard</a>
+      </div>
+    </div>
+  </div>
 
   <main class="container py-5" style="max-width: var(--fc-container-max);">
     <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2 no-print">
@@ -152,7 +189,7 @@
           </div>
 
           <button id="placeOrderBtn" type="submit" class="btn fc-btn-gold w-100 py-2">
-            Pay &amp; Request Dispatch
+            Pay &amp; Submit for Approval
           </button>
 
           <!-- MoMo Prompt Approval Step -->
@@ -189,7 +226,13 @@
         </div>
 
         <div class="fc-card-dark p-4 no-print">
-          <h2 class="h5 fc-font-display fw-bold mb-3">Live Orders &amp; Rider Status</h2>
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h2 class="h5 fc-font-display fw-bold mb-0">Live Orders &amp; Rider Status</h2>
+            <div class="d-flex gap-1 small">
+              <span id="pendingCountBadge" class="badge bg-warning text-dark">Pending: 0</span>
+              <span id="activeCountBadge" class="badge bg-success">Unpending: 0</span>
+            </div>
+          </div>
           <div id="liveOrdersMount" class="d-flex flex-column gap-3"></div>
         </div>
       </div>
@@ -214,6 +257,18 @@
 
     function getFee() {
       return document.getElementById('orderType').value === 'Delivery' ? DELIVERY_FEE : 0;
+    }
+
+    function isPendingStatus(status) {
+      return /pending|received/i.test(status || '');
+    }
+
+    function statusBadgeClass(status) {
+      const s = (status || '').toLowerCase();
+      if (s.includes('pending') || s.includes('received')) return 'bg-warning text-dark';
+      if (s.includes('reject') || s.includes('cancel')) return 'bg-danger';
+      if (s.includes('complet') || s.includes('deliver')) return 'bg-success';
+      return 'bg-info text-dark';
     }
 
     function syncOpsGate() {
@@ -300,12 +355,21 @@
 
     function renderLiveOrders() {
       const orders = fcRead(FC_STORAGE.ORDERS, []);
+      const pendingCount = orders.filter((o) => isPendingStatus(o.status)).length;
+      const unpendingCount = orders.length - pendingCount;
+      document.getElementById('pendingCountBadge').textContent = `Pending: ${pendingCount}`;
+      document.getElementById('activeCountBadge').textContent = `Unpending: ${unpendingCount}`;
+
       const mount = document.getElementById('liveOrdersMount');
+      if (!orders.length) {
+        mount.innerHTML = `<p class="small mb-0" style="color: var(--fc-text-on-dark-muted);">No orders yet. Place one on the left to see live tracking.</p>`;
+        return;
+      }
       mount.innerHTML = orders.map((o) => `
         <div class="p-3 rounded" style="background: var(--fc-charcoal); border: 1px solid var(--fc-charcoal-border);">
           <div class="d-flex justify-content-between align-items-center mb-1">
             <strong class="fc-mono" style="color: var(--fc-gold);">${o.id}</strong>
-            <span class="badge bg-warning text-dark">${o.status}</span>
+            <span class="badge ${statusBadgeClass(o.status)}">${o.status}</span>
           </div>
           <div class="small">${o.customer} &bull; <strong>${o.type}</strong></div>
           <div class="small" style="color: var(--fc-text-on-dark-muted);">${o.address || 'Counter'} &bull; ${o.payment}</div>
@@ -324,6 +388,7 @@
       body.innerHTML = `
         <div class="fc-mono mb-2" style="color: var(--fc-gold);">Order: ${order.id} &bull; Ref: ${order.paymentRef}</div>
         <div><strong>Customer:</strong> ${order.customer} (${order.phone})</div>
+        <div><strong>Status:</strong> ${order.status}</div>
         <div><strong>Fulfillment:</strong> ${order.type} — ${order.address}</div>
         <div><strong>Payment:</strong> ${order.payment} (${order.paymentStatus || 'Confirmed'})</div>
         <hr class="border-secondary my-2" />
@@ -343,7 +408,7 @@
       hideMomoApproval();
 
       const alertBox = document.getElementById('orderAlert');
-      alertBox.textContent = `Order ${draft.id} confirmed (${draft.paymentRef}). Stock updated automatically.`;
+      alertBox.innerHTML = `Order <strong>${draft.id}</strong> submitted as <strong>Pending Approval</strong> (${draft.paymentRef}). Open <a href="pos.html" class="alert-link">Staff / POS</a> or <a href="manager.html" class="alert-link">Manager Dashboard</a> to approve it.`;
       alertBox.classList.remove('d-none');
 
       renderReceipt(draft);
@@ -422,8 +487,8 @@
             : 'Cash on Delivery',
         paymentRef,
         paymentStatus: paymentMethod === 'Cash on Delivery' ? 'Collect on Delivery' : 'Paid',
-        status: type === 'Delivery' ? 'Rider Assigned' : 'Received',
-        rider: type === 'Delivery' ? 'Rider #07 (Kojo)' : '-',
+        status: 'Pending Approval',
+        rider: type === 'Delivery' ? 'Assigning after approval' : '-',
         total,
         items: cart,
         createdAt: 'Just now',
@@ -433,7 +498,7 @@
         pendingMomoDraft = draft;
         document.getElementById('momoRefBadge').textContent = paymentRef;
         document.getElementById('momoPromptSummary').textContent =
-          `A ${momoNetwork} approval prompt for ${fcFormatGHS(total)} is ready for ${momoNumber}. Approve on your phone, then click "I Have Approved Prompt" to save order ${draft.id}.`;
+          `A ${momoNetwork} approval prompt for ${fcFormatGHS(total)} is ready for ${momoNumber}. Approve on your phone, then click "I Have Approved Prompt" to submit order ${draft.id}.`;
         document.getElementById('momoApprovalBox').classList.remove('d-none');
         return;
       }

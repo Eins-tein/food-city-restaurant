@@ -25,6 +25,10 @@
       object-fit: contain;
       border-radius: var(--fc-radius-sm);
     }
+    .fc-quickbar {
+      background-color: rgba(18, 18, 18, 0.94);
+      border-bottom: 1px solid var(--fc-charcoal-border);
+    }
     .fc-banner-img {
       width: 100%;
       aspect-ratio: 16 / 9;
@@ -39,10 +43,44 @@
 <body class="fc-theme-dark">
   <div id="fcNavMount"></div>
 
+  <!-- Quick Back / Forward & Flow Bar -->
+  <div class="fc-quickbar py-2">
+    <div
+      class="container d-flex flex-wrap justify-content-between align-items-center gap-2"
+      style="max-width: var(--fc-container-max);"
+    >
+      <div class="d-flex align-items-center gap-2">
+        <button
+          type="button"
+          class="btn btn-outline-light btn-sm px-2 py-1"
+          onclick="window.history.back()"
+          title="Go back"
+        >
+          &larr; Back
+        </button>
+        <button
+          type="button"
+          class="btn btn-outline-light btn-sm px-2 py-1"
+          onclick="window.history.forward()"
+          title="Go forward"
+        >
+          Forward &rarr;
+        </button>
+      </div>
+      <div class="d-flex flex-wrap align-items-center gap-2 small">
+        <a href="index.html" class="btn btn-outline-light btn-sm py-1 px-3">Home</a>
+        <a href="menu.html" class="btn btn-outline-light btn-sm py-1 px-3">Menu</a>
+        <a href="reservations.html" class="btn btn-outline-warning btn-sm py-1 px-3">Reservations</a>
+        <a href="order.html" class="btn btn-sm fc-btn-gold py-1 px-3">Order &amp; Checkout (<span data-cart-count>0</span>)</a>
+        <a href="manager.html" class="btn btn-outline-light btn-sm py-1 px-3">Manager Dashboard</a>
+      </div>
+    </div>
+  </div>
+
   <main class="container py-5" style="max-width: var(--fc-container-max);">
     <div class="mb-4">
       <p class="text-uppercase small fw-bold mb-1" style="color: var(--fc-gold); letter-spacing: 0.14em;">
-        Banquets &amp; Catering
+        Banquets &amp; Catering &bull; FOOD CITY RESTAURANT
       </p>
       <h1 class="fc-font-display fw-bold mb-0">Private Dining &amp; Events</h1>
     </div>
@@ -64,19 +102,19 @@
           <h2 class="h5 fc-font-display fw-bold mb-3">Request an Event Quote</h2>
           <div class="row g-3">
             <div class="col-md-6">
-              <label class="form-label small">Host / Organization</label>
+              <label class="form-label small" for="evtHost">Host / Organization</label>
               <input id="evtHost" type="text" class="form-control bg-dark text-light border-secondary" required placeholder="e.g. Accra Tech Summit" />
             </div>
             <div class="col-md-6">
-              <label class="form-label small">Expected Guests</label>
+              <label class="form-label small" for="evtGuests">Expected Guests</label>
               <input id="evtGuests" type="number" min="10" max="300" value="30" class="form-control bg-dark text-light border-secondary" required />
             </div>
             <div class="col-md-6">
-              <label class="form-label small">Event Date</label>
+              <label class="form-label small" for="evtDate">Event Date</label>
               <input id="evtDate" type="date" class="form-control bg-dark text-light border-secondary" required />
             </div>
             <div class="col-md-6">
-              <label class="form-label small">Package</label>
+              <label class="form-label small" for="evtPackage">Package</label>
               <select id="evtPackage" class="form-select bg-dark text-light border-secondary">
                 <option value="Corporate Buffet">Corporate Buffet</option>
                 <option value="VIP Tasting Menu">VIP Tasting Menu</option>
@@ -93,7 +131,10 @@
       <!-- Packages & Saved Inquiries -->
       <div class="col-lg-6">
         <div class="fc-card-dark p-4 h-100">
-          <h2 class="h5 fc-font-display fw-bold mb-3">Recent Event Inquiries</h2>
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h5 fc-font-display fw-bold mb-0">Recent Event Inquiries</h2>
+            <span id="evtCountBadge" class="badge bg-warning text-dark">0 Inquiries</span>
+          </div>
           <div id="evtListMount" class="d-flex flex-column gap-2"></div>
         </div>
       </div>
@@ -105,9 +146,11 @@
   <script>
     document.getElementById('fcNavMount').innerHTML = fcNavHTML('events');
     fcBindRoleSwitcher();
+    fcUpdateCartBadges();
 
     function renderEvents() {
       const list = fcRead(FC_STORAGE.EVENTS, []);
+      document.getElementById('evtCountBadge').textContent = `${list.length} Inquiries`;
       const mount = document.getElementById('evtListMount');
       if (!list.length) {
         mount.innerHTML = `<p class="small mb-0" style="color: var(--fc-text-on-dark-muted);">No event inquiries yet.</p>`;

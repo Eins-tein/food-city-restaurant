@@ -77,12 +77,27 @@ function fcSeedDemoData() {
   if (!localStorage.getItem(FC_STORAGE.ORDERS)) {
     fcWrite(FC_STORAGE.ORDERS, [
       {
+        id: 'FC-1043',
+        customer: 'Efua Darko',
+        type: 'Delivery',
+        address: 'Labone Crescent, Accra',
+        phone: '+233 24 000 1199',
+        payment: 'MTN MoMo',
+        paymentRef: 'MOMO-409112',
+        status: 'Pending Approval',
+        rider: 'Assigning after approval',
+        total: 185,
+        items: [{ name: 'Jollof & Grilled Chicken', price: 125, qty: 1 }, { name: 'Fresh Pineapple Juice', price: 35, qty: 1 }],
+        createdAt: 'Just now',
+      },
+      {
         id: 'FC-1041',
         customer: 'Kwame Mensah',
         type: 'Delivery',
         address: 'Oxford St, Osu, Accra',
         phone: '+233 24 000 1122',
         payment: 'Mobile Money',
+        paymentRef: 'MOMO-408810',
         status: 'Out for Delivery',
         rider: 'Rider #04 (Yaw)',
         total: 285,
@@ -96,6 +111,7 @@ function fcSeedDemoData() {
         address: 'Main Dining Hall',
         phone: '-',
         payment: 'Card / POS',
+        paymentRef: 'CARD-408845',
         status: 'Preparing',
         rider: '-',
         total: 160,
@@ -116,6 +132,38 @@ function fcSeedDemoData() {
       { id: 'EVT-301', host: 'Accra Tech Summit', guests: 35, packageName: 'Corporate Buffet', date: '2027-01-15', status: 'Pending Quote' },
     ]);
   }
+}
+
+/* ---- Order Workflow & Counts ---- */
+function fcIsPendingOrderStatus(status) {
+  return /pending|received/i.test(status || '');
+}
+
+function fcGetOrderCounts() {
+  const orders = fcRead(FC_STORAGE.ORDERS, []);
+  const pending = orders.filter((o) => fcIsPendingOrderStatus(o.status)).length;
+  const unpending = orders.length - pending;
+  const active = orders.filter((o) => /approved|preparing|rider|delivery/i.test(o.status || '')).length;
+  return { total: orders.length, pending, unpending, active };
+}
+
+function fcApproveOrder(index) {
+  const orders = fcRead(FC_STORAGE.ORDERS, []);
+  if (!orders[index]) return orders;
+  orders[index].status = 'Approved';
+  if (orders[index].type === 'Delivery' && (!orders[index].rider || /assigning/i.test(orders[index].rider))) {
+    orders[index].rider = 'Rider #07 (Kojo)';
+  }
+  fcWrite(FC_STORAGE.ORDERS, orders);
+  return orders;
+}
+
+function fcRejectOrder(index) {
+  const orders = fcRead(FC_STORAGE.ORDERS, []);
+  if (!orders[index]) return orders;
+  orders[index].status = 'Rejected';
+  fcWrite(FC_STORAGE.ORDERS, orders);
+  return orders;
 }
 
 /* ---- Inventory Deduction & Prediction ---- */
@@ -256,8 +304,6 @@ function fcBindRoleSwitcher() {
   });
 }
 
-
-
 fcSeedDemoData();
 document.addEventListener('DOMContentLoaded', () => {
   fcApplyTheme(fcGetTheme());
@@ -296,7 +342,7 @@ function fcSeedAuth() {
       name: 'Restaurant Manager',
       email: 'manager@foodcity.gh',
       phone: '+233 24 000 0001',
-      password: 'Admin@2026', // Demo only — hashed by Django in Phase 2
+      password: 'Admin@2026',
       role: 'manager',
     });
   }
@@ -378,11 +424,6 @@ function fcRequireRole(requiredRole) {
     const next = encodeURIComponent(window.location.pathname.split('/').pop() || 'index.html');
     window.location.href = `login.html?role=${requiredRole}&next=${next}`;
     return false;
-  }
-
-  if (!fcCanCustomerOrder()) {
-    alert(fcGetOpsSettings().holidayNote);
-    return;
   }
   return true;
 }

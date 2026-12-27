@@ -37,6 +37,11 @@
       border-radius: var(--fc-radius-sm);
     }
 
+    .fc-quickbar {
+      background-color: rgba(18, 18, 18, 0.94);
+      border-bottom: 1px solid var(--fc-charcoal-border);
+    }
+
     .fc-hero {
       position: relative;
       min-height: 78vh;
@@ -51,13 +56,24 @@
       width: 100%;
       height: 100%;
       object-fit: cover;
-      filter: brightness(0.45);
+      filter: brightness(0.42);
     }
 
     .fc-hero-content {
       position: relative;
       z-index: 2;
       padding: var(--fc-section-py) 0;
+    }
+
+    .fc-brand-hero {
+      color: var(--fc-gold);
+      font-family: var(--fc-font-display);
+      font-size: clamp(2.4rem, 6vw, 4.5rem);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      line-height: 1.05;
+      text-transform: uppercase;
+      text-shadow: 0 4px 20px rgba(0, 0, 0, 0.65);
     }
 
     .fc-eyebrow {
@@ -126,6 +142,38 @@
   <!-- Shared Navigation & Role Switcher -->
   <div id="fcNavMount"></div>
 
+  <!-- Quick Back / Forward & Flow Bar -->
+  <div class="fc-quickbar py-2">
+    <div
+      class="container d-flex flex-wrap justify-content-between align-items-center gap-2"
+      style="max-width: var(--fc-container-max);"
+    >
+      <div class="d-flex align-items-center gap-2">
+        <button
+          type="button"
+          class="btn btn-outline-light btn-sm px-2 py-1"
+          onclick="window.history.back()"
+          title="Go back"
+        >
+          &larr; Back
+        </button>
+        <button
+          type="button"
+          class="btn btn-outline-light btn-sm px-2 py-1"
+          onclick="window.history.forward()"
+          title="Go forward"
+        >
+          Forward &rarr;
+        </button>
+      </div>
+      <div class="d-flex flex-wrap align-items-center gap-2 small">
+        <a href="order.html" class="btn btn-sm fc-btn-gold py-1 px-3">My Basket &amp; Orders</a>
+        <a href="pos.html" class="btn btn-outline-warning btn-sm py-1 px-3">Staff / POS</a>
+        <a href="manager.html" class="btn btn-outline-light btn-sm py-1 px-3">Manager Dashboard</a>
+      </div>
+    </div>
+  </div>
+
   <!-- Hero Section -->
   <header class="fc-hero">
     <img
@@ -135,14 +183,15 @@
     />
     <div class="container fc-hero-content" style="max-width: var(--fc-container-max);">
       <div class="row">
-        <div class="col-lg-8">
+        <div class="col-lg-9">
           <p class="fc-eyebrow mb-2">Osu, Accra &bull; Contemporary African Elegance</p>
+          <p class="fc-brand-hero mb-2">FOOD CITY RESTAURANT</p>
           <h1 class="fc-font-display fw-bold mb-3" style="font-size: var(--fc-text-hero);">
             Heritage Flavors, Elevated for Today.
           </h1>
           <p class="lead mb-4" style="color: var(--fc-text-on-dark-muted); max-width: 60ch;">
             Experience fire-grilled Ghanaian classics, international favorites, and seamless
-            hospitality at FOOD CITY RESTAURANT.
+            hospitality—from instant online ordering to live kitchen approval.
           </p>
           <div class="d-flex flex-wrap gap-3">
             <a href="menu.html" class="btn fc-btn-gold px-4 py-2">Explore Menu</a>
@@ -164,7 +213,10 @@
             Ghanaian &amp; International Highlights
           </h2>
         </div>
-        <a href="menu.html" class="btn btn-dark btn-sm px-3 py-2">View Full Menu</a>
+        <div class="d-flex gap-2">
+          <a href="order.html" class="btn btn-outline-dark btn-sm px-3 py-2">View Basket</a>
+          <a href="menu.html" class="btn btn-dark btn-sm px-3 py-2">View Full Menu</a>
+        </div>
       </div>
 
       <div class="row g-4">
@@ -266,6 +318,14 @@
               </button>
             </div>
           </div>
+        </div>
+      </div>
+
+      <!-- Live Feedback Toast -->
+      <div id="fcToast" class="mt-4 d-none">
+        <div class="alert alert-dark d-flex flex-wrap justify-content-between align-items-center gap-2 mb-0">
+          <span id="fcToastMsg" class="small">Added to your basket.</span>
+          <a href="order.html" class="btn btn-sm fc-btn-gold">Checkout &rarr;</a>
         </div>
       </div>
     </div>
@@ -380,10 +440,19 @@
     document.getElementById('fcNavMount').innerHTML = fcNavHTML('home');
     fcBindRoleSwitcher();
 
+    const toast = document.getElementById('fcToast');
+    const toastMsg = document.getElementById('fcToastMsg');
+
     document.querySelectorAll('[data-add-item]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        fcAddToCart(btn.dataset.addItem, Number(btn.dataset.price));
+        const name = btn.dataset.addItem;
+        const price = Number(btn.dataset.price);
+        fcAddToCart(name, price);
         btn.textContent = 'Added';
+        if (toast && toastMsg) {
+          toastMsg.textContent = `${name} (GHS ${price}) added to your basket.`;
+          toast.classList.remove('d-none');
+        }
         setTimeout(() => {
           btn.textContent = 'Add';
         }, 900);
