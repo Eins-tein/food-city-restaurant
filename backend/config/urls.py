@@ -1,8 +1,15 @@
-﻿from django.contrib import admin
+﻿from pathlib import Path
+
+from django.contrib import admin
 from django.http import Http404, JsonResponse
 from django.shortcuts import render
 from django.urls import include, path
 from django.views.generic import TemplateView
+from django.views.static import serve
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+REPO_DIR = BASE_DIR.parent
+ASSETS_DIR = REPO_DIR / "assets"
 
 ALLOWED_PAGES = {
     "index.html",
@@ -26,8 +33,13 @@ def page_view(request, page_name):
     return render(request, page_name)
 
 
+def asset_view(request, path):
+    return serve(request, path, document_root=ASSETS_DIR)
+
+
 urlpatterns = [
     path("", TemplateView.as_view(template_name="index.html"), name="home"),
+    path("assets/<path:path>", asset_view, name="assets"),
     path("<str:page_name>", page_view, name="html-page"),
     path("admin/", admin.site.urls),
     path("api/health/", health_check, name="health"),
