@@ -69,6 +69,7 @@
       <div class="d-flex flex-wrap align-items-center gap-2 small">
         <a href="index.html" class="btn btn-outline-light btn-sm py-1 px-3">Home</a>
         <a href="menu.html" class="btn btn-sm fc-btn-gold py-1 px-3">Menu</a>
+        <a href="tracking.html" class="btn btn-outline-warning btn-sm py-1 px-3">Track Delivery</a>
         <a href="pos.html" class="btn btn-outline-warning btn-sm py-1 px-3">Staff / Chef</a>
         <a href="manager.html" class="btn btn-outline-light btn-sm py-1 px-3">Manager Dashboard</a>
       </div>
@@ -246,12 +247,13 @@
 
         <div class="fc-card-dark p-4 no-print">
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-            <h2 class="h5 fc-font-display fw-bold mb-0">Live Orders &amp; Approval</h2>
+            <h2 class="h5 fc-font-display fw-bold mb-0" id="ordersPanelTitle">My Orders &amp; Tracking</h2>
             <div class="d-flex gap-1 small">
               <span id="pendingCountBadge" class="badge bg-warning text-dark">Pending: 0</span>
-              <span id="activeCountBadge" class="badge bg-success">Unpending: 0</span>
+              <span id="activeCountBadge" class="badge bg-success">Active: 0</span>
             </div>
           </div>
+          <div id="orderFeedback" class="alert alert-info small d-none mb-3" role="alert"></div>
           <div id="liveOrdersMount" class="d-flex flex-column gap-3"></div>
         </div>
       </div>
@@ -284,6 +286,13 @@
       if (s.includes('reject') || s.includes('cancel')) return 'bg-danger';
       if (s.includes('complet') || s.includes('ready') || s.includes('deliver')) return 'bg-success';
       return 'bg-info text-dark';
+    }
+
+    function showOrderFeedback(msg, isError = false) {
+      const box = document.getElementById('orderFeedback');
+      box.className = `alert ${isError ? 'alert-danger' : 'alert-info'} small mb-3`;
+      box.textContent = msg;
+      box.classList.remove('d-none');
     }
 
     function syncDeliveryGate() {
@@ -385,8 +394,13 @@
       const isStaffOrMgr = role === 'staff' || role === 'manager';
       const isPending = fcIsPendingOrderStatus(order.status);
       const isDone = /completed|rejected|cancelled/i.test(order.status || '');
+      const isDelivery = order.type === 'Delivery';
+      const trackLink = isDelivery
+        ? `<a href="tracking.html?order=${encodeURIComponent(order.id)}" class="btn btn-sm btn-outline-warning py-0 px-2">Track Delivery</a>`
+        : '';
 
       if (isStaffOrMgr) {
+        const canComplete = fcCanMarkCompleted(order);
         return `
           <div class="d-flex flex-wrap gap-1 mt-2">
             ${isPending ? `
@@ -396,48 +410,79 @@
             ${!isDone ? `
               <button type="button" class="btn btn-sm btn-outline-info py-0 px-2" onclick="staffOrderAction(${idx}, 'Preparing')">Preparing</button>
               <button type="button" class="btn btn-sm btn-outline-warning py-0 px-2" onclick="staffOrderAction(${idx}, 'Ready')">Ready</button>
+              ${isDelivery ? `<button type="button" class="btn btn-sm btn-outline-light py-0 px-2" onclick="staffOrderAction(${idx}, 'Out for Delivery')">Out for Delivery</button>` : ''}
+              <button type="button" class="btn btn-sm btn-success py-0 px-2" ${canComplete ? '' : 'disabled'} onclick="staffOrderAction(${idx}, 'Completed')">Complete</button>
             ` : ''}
+            ${trackLink}
           </div>
+          ${!isDone && !canComplete ? `<div class="small mt-1" style="color: var(--fc-text-on-dark-muted);">Waiting for customer receipt confirmation before completing.</div>` : ''}
         `;
       }
 
+      // Customer view: strictly NO approve/decline/preparing/ready/out-for-delivery controls
       const canCancel = isPending;
-      const canConfirm = !isDone && /approved|preparing|ready|out for delivery/i.test(order.status || '');
+      const canConfirmReceived = !order.customerConfirmed && /ready|out for delivery/i.test(order.status || '');
       return `
         <div class="d-flex flex-wrap gap-1 mt-2">
+          ${trackLink}
           ${canCancel ? `<button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="customerCancelOrder(${idx})">Cancel Order</button>` : ''}
-          ${canConfirm ? `<button type="button" class="btn btn-sm btn-success py-0 px-2" onclick="customerConfirmReceipt(${idx})">Confirm Received</button>` : ''}
+          ${canConfirmReceived ? `<button type="button" class="btn btn-sm btn-success py-0 px-2" onclick="customerConfirmReceipt(${idx})">I Have Received My Order</button>` : ''}
+          ${order.customerConfirmed ? `<span class="badge bg-info text-dark">Received &amp; Confirmed</span>` : ''}
         </div>
       `;
     }
 
     function staffOrderAction(idx, nextStatus) {
-      fcSetOrderStatus(idx, nextStatus);
+      const res = fcSetOrderStatus(idx, nextStatus);
+      if (!res.ok) {
+        showOrderFeedback(res.error, true);
+        return;
+      }
+      showOrderFeedback(`Order ${res.order.id} updated to ${res.order.status}.`);
       renderLiveOrders();
     }
 
     function customerCancelOrder(idx) {
-      fcSetOrderStatus(idx, 'Cancelled');
+      const res = fcSetOrderStatus(idx, 'Cancelled');
+      if (!res.ok) {
+        showOrderFeedback(res.error, true);
+        return;
+      }
+      showOrderFeedback(`Order ${res.order.id} was cancelled.`);
       renderLiveOrders();
     }
 
     function customerConfirmReceipt(idx) {
-      fcConfirmCustomerReceipt(idx);
+      const res = fcConfirmCustomerReceipt(idx);
+      if (!res.ok) {
+        showOrderFeedback(res.error, true);
+        return;
+      }
+      showOrderFeedback(`Thank you! Receipt confirmed for ${res.order.id}.`);
       renderLiveOrders();
     }
 
     function renderLiveOrders() {
-      const orders = fcRead(FC_STORAGE.ORDERS, []);
-      const counts = fcGetOrderCounts();
-      document.getElementById('pendingCountBadge').textContent = `Pending: ${counts.pending}`;
-      document.getElementById('activeCountBadge').textContent = `Unpending: ${counts.unpending}`;
+      const allOrders = fcRead(FC_STORAGE.ORDERS, []);
+      const isCustomer = session && session.role === 'customer';
+      const visibleEntries = allOrders
+        .map((o, idx) => ({ order: o, idx }))
+        .filter(({ order }) => !isCustomer || (order.customerEmail || '').toLowerCase() === (session.email || '').toLowerCase());
+
+      document.getElementById('ordersPanelTitle').textContent = isCustomer ? 'My Orders & Tracking' : 'Live Orders & Approval';
+
+      const pendingCount = visibleEntries.filter(({ order }) => fcIsPendingOrderStatus(order.status)).length;
+      const activeCount = visibleEntries.length - pendingCount;
+      document.getElementById('pendingCountBadge').textContent = `Pending: ${pendingCount}`;
+      document.getElementById('activeCountBadge').textContent = `Other: ${activeCount}`;
 
       const mount = document.getElementById('liveOrdersMount');
-      if (!orders.length) {
-        mount.innerHTML = `<p class="small mb-0" style="color: var(--fc-text-on-dark-muted);">No orders yet. Place one on the left to see live tracking.</p>`;
+      if (!visibleEntries.length) {
+        mount.innerHTML = `<p class="small mb-0" style="color: var(--fc-text-on-dark-muted);">No orders under your account yet. Place one on the left to start tracking.</p>`;
         return;
       }
-      mount.innerHTML = orders.map((o, idx) => `
+
+      mount.innerHTML = visibleEntries.map(({ order: o, idx }) => `
         <div class="p-3 rounded" style="background: var(--fc-charcoal); border: 1px solid var(--fc-charcoal-border);">
           <div class="d-flex justify-content-between align-items-center mb-1">
             <strong class="fc-mono" style="color: var(--fc-gold);">${o.id}</strong>
@@ -446,14 +491,15 @@
           <div class="small">${o.customer} &bull; <strong>${o.type}</strong></div>
           <div class="small" style="color: var(--fc-text-on-dark-muted);">
             ${o.address || 'Counter'}
-            ${o.geoLink ? `&bull; <a href="${o.geoLink}" target="_blank" class="text-warning">Map Pin</a>` : ''}
+            ${o.type === 'Delivery' && o.geoLink ? `&bull; <a href="${o.geoLink}" target="_blank" rel="noopener" class="text-warning">Google Maps Pin</a>` : ''}
             &bull; ${o.payment}
           </div>
           <div class="small fc-mono mt-1" style="color: var(--fc-text-on-dark-muted);">Ref: ${o.paymentRef || 'PENDING'}</div>
           <div class="d-flex justify-content-between small mt-2">
-            <span>Rider: ${o.rider || 'Assigning...'}</span>
+            <span>${o.type === 'Delivery' ? `Rider: ${o.rider || 'Assigning...'}` : o.type}</span>
             <span class="fc-mono">${fcFormatGHS(o.total)}</span>
           </div>
+          ${o.updatedAt ? `<div class="small mt-1" style="color: var(--fc-text-on-dark-muted);">Updated: ${o.updatedAt}${o.updatedBy ? ` by ${o.updatedBy}` : ''}</div>` : ''}
           ${renderOrderActions(o, idx)}
         </div>
       `).join('');
@@ -484,8 +530,12 @@
       fcWrite(FC_STORAGE.CART, []);
       hideMomoApproval();
 
+      const trackBtn = draft.type === 'Delivery'
+        ? ` <a href="tracking.html?order=${encodeURIComponent(draft.id)}" class="alert-link">Track Delivery</a>.`
+        : '';
+
       const alertBox = document.getElementById('orderAlert');
-      alertBox.innerHTML = `Order <strong>${draft.id}</strong> submitted as <strong>Pending Approval</strong> (${draft.paymentRef}). Open <a href="pos.html" class="alert-link">Staff / Chef</a> or <a href="manager.html" class="alert-link">Manager Dashboard</a> to approve or decline.`;
+      alertBox.innerHTML = `Order <strong>${draft.id}</strong> submitted as <strong>Pending Approval</strong> (${draft.paymentRef}). Staff / Chef will review and approve it.${trackBtn}`;
       alertBox.classList.remove('d-none');
 
       renderReceipt(draft);
@@ -510,7 +560,7 @@
           if (!addrInput.value.trim()) {
             addrInput.value = `GPS Pin: ${lat}, ${lng}`;
           }
-          gpsStatus.innerHTML = `Location pinned &bull; <a href="${mapUrl}" target="_blank" class="text-warning">Open Google Maps</a>`;
+          gpsStatus.innerHTML = `Location pinned &bull; <a href="${mapUrl}" target="_blank" rel="noopener" class="text-warning">Open Google Maps</a>`;
         },
         () => {
           gpsStatus.textContent = 'Location permission denied. Type your street address above before submitting.';
@@ -582,6 +632,7 @@
       const total = subtotal + fee;
       const refPrefix = paymentMethod === 'Mobile Money' ? 'MOMO' : paymentMethod === 'Card' ? 'CARD' : 'CASH';
       const paymentRef = `${refPrefix}-${Math.floor(100000 + Math.random() * 899999)}`;
+      const nowStamp = fcNowStamp();
 
       const draft = {
         id: `FC-${Math.floor(1050 + Math.random() * 8900)}`,
@@ -600,10 +651,13 @@
         paymentStatus: paymentMethod === 'Cash on Delivery' ? 'Collect on Delivery' : 'Sandbox Paid',
         status: 'Pending Approval',
         customerConfirmed: false,
+        customerConfirmedAt: '',
         rider: type === 'Delivery' ? 'Assigning after approval' : '-',
         total,
         items: cart,
-        createdAt: 'Just now',
+        createdAt: nowStamp,
+        updatedAt: nowStamp,
+        updatedBy: session ? `${session.name} (${session.role})` : 'Customer',
       };
 
       if (paymentMethod === 'Mobile Money') {

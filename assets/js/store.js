@@ -57,6 +57,13 @@ function fcWrite(key, value) {
   localStorage.setItem(key, JSON.stringify(value));
 }
 
+function fcNowStamp() {
+  return new Date().toLocaleString('en-GH', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
+}
+
 function fcSeedDemoData() {
   if (!localStorage.getItem(FC_STORAGE.INVENTORY)) {
     fcWrite(FC_STORAGE.INVENTORY, [
@@ -82,17 +89,20 @@ function fcSeedDemoData() {
         customerEmail: 'customer@foodcity.gh',
         type: 'Delivery',
         address: 'Labone Crescent, Accra',
-        geoLink: '',
+        geoLink: 'https://www.google.com/maps?q=5.5681,-0.1725',
         phone: '+233 24 000 1199',
         payment: 'MTN MoMo',
         paymentRef: 'MOMO-409112',
         paymentStatus: 'Sandbox Pending',
         status: 'Pending Approval',
         customerConfirmed: false,
+        customerConfirmedAt: '',
         rider: 'Assigning after approval',
         total: 185,
         items: [{ name: 'Jollof & Grilled Chicken', price: 125, qty: 1 }, { name: 'Fresh Pineapple Juice', price: 35, qty: 1 }],
         createdAt: 'Just now',
+        updatedAt: 'Just now',
+        updatedBy: 'Customer',
       },
       {
         id: 'FC-1041',
@@ -100,17 +110,20 @@ function fcSeedDemoData() {
         customerEmail: 'kwame@example.com',
         type: 'Delivery',
         address: 'Oxford St, Osu, Accra',
-        geoLink: '',
+        geoLink: 'https://www.google.com/maps?q=5.5571,-0.1818',
         phone: '+233 24 000 1122',
         payment: 'Mobile Money',
         paymentRef: 'MOMO-408810',
         paymentStatus: 'Paid',
         status: 'Out for Delivery',
         customerConfirmed: false,
+        customerConfirmedAt: '',
         rider: 'Rider #04 (Yaw)',
         total: 285,
         items: [{ name: 'Jollof & Grilled Chicken', price: 125, qty: 2 }, { name: 'Spiced Sobolo', price: 35, qty: 1 }],
         createdAt: 'Today, 12:05 PM',
+        updatedAt: 'Today, 12:30 PM',
+        updatedBy: 'Head Chef / POS (staff)',
       },
       {
         id: 'FC-1042',
@@ -125,10 +138,13 @@ function fcSeedDemoData() {
         paymentStatus: 'Paid',
         status: 'Ready',
         customerConfirmed: false,
+        customerConfirmedAt: '',
         rider: '-',
         total: 160,
         items: [{ name: 'Banku & Grilled Tilapia', price: 160, qty: 1 }],
         createdAt: 'Today, 12:14 PM',
+        updatedAt: 'Today, 12:25 PM',
+        updatedBy: 'Head Chef / POS (staff)',
       },
     ]);
   }
@@ -146,7 +162,7 @@ function fcSeedDemoData() {
   }
 }
 
-/* ---- Order Workflow & Counts ---- */
+/* ---- Order Workflow, Handshake Lock & Counts ---- */
 function fcIsPendingOrderStatus(status) {
   return /pending|received/i.test(status || '');
 }
@@ -159,13 +175,36 @@ function fcGetOrderCounts() {
   return { total: orders.length, pending, unpending, active };
 }
 
+function fcCanMarkCompleted(order) {
+  return Boolean(order && order.customerConfirmed === true);
+}
+
 function fcSetOrderStatus(index, status) {
   const orders = fcRead(FC_STORAGE.ORDERS, []);
   const order = orders[index];
-  if (!order) return orders;
+  if (!order) return { ok: false, error: 'Order not found.', orders };
+
+  // Handshake Lock: Staff/Rider cannot mark Completed until Customer confirms receipt
+  if (status === 'Completed' && !order.customerConfirmed) {
+    return {
+      ok: false,
+      error: 'Waiting for customer to click "I Have Received My Order" before marking Completed.',
+      orders,
+    };
+  }
+
+  // Delivery-only statuses guard
+  if ((status === 'Rider Assigned' || status === 'Out for Delivery') && order.type !== 'Delivery') {
+    return {
+      ok: false,
+      error: 'Rider / Out for Delivery statuses apply to Delivery orders only.',
+      orders,
+    };
+  }
 
   const actor = fcGetSession();
   order.status = status;
+  order.updatedAt = fcNowStamp();
   order.updatedBy = actor ? `${actor.name} (${actor.role})` : 'System';
 
   if (status === 'Approved' && order.type === 'Delivery' && (!order.rider || /assigning/i.test(order.rider))) {
@@ -176,7 +215,7 @@ function fcSetOrderStatus(index, status) {
   }
 
   fcWrite(FC_STORAGE.ORDERS, orders);
-  return orders;
+  return { ok: true, order, orders };
 }
 
 function fcApproveOrder(index) {
@@ -190,11 +229,18 @@ function fcRejectOrder(index) {
 function fcConfirmCustomerReceipt(index) {
   const orders = fcRead(FC_STORAGE.ORDERS, []);
   const order = orders[index];
-  if (!order) return orders;
+  if (!order) return { ok: false, error: 'Order not found.', orders };
+
+  const actor = fcGetSession();
   order.customerConfirmed = true;
+  order.customerConfirmedAt = fcNowStamp();
+  order.customerConfirmedBy = actor ? actor.name : order.customer;
   order.status = 'Completed';
+  order.updatedAt = order.customerConfirmedAt;
+  order.updatedBy = `${order.customerConfirmedBy} (customer)`;
+
   fcWrite(FC_STORAGE.ORDERS, orders);
-  return orders;
+  return { ok: true, order, orders };
 }
 
 /* ---- Inventory Deduction & Prediction ---- */
@@ -282,6 +328,7 @@ function fcNavHTML(activePage) {
     { href: 'index.html', label: 'Home', key: 'home' },
     { href: 'menu.html', label: 'Menu', key: 'menu' },
     { href: 'order.html', label: 'Order & Delivery', key: 'order' },
+    { href: 'tracking.html', label: 'Track Order', key: 'tracking' },
     { href: 'reservations.html', label: 'Reservations', key: 'reservations' },
     { href: 'events.html', label: 'Events', key: 'events' },
     { href: 'pos.html', label: 'POS / Chef', key: 'pos' },

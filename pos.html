@@ -82,6 +82,7 @@
         <a href="index.html" class="btn btn-outline-light btn-sm py-1 px-3">Home</a>
         <a href="menu.html" class="btn btn-outline-light btn-sm py-1 px-3">Menu</a>
         <a href="order.html" class="btn btn-outline-warning btn-sm py-1 px-3">Customer Order</a>
+        <a href="tracking.html" class="btn btn-outline-warning btn-sm py-1 px-3">Track Delivery</a>
         <a href="manager.html" class="btn btn-sm fc-btn-gold py-1 px-3">Manager Dashboard</a>
       </div>
     </div>
@@ -199,8 +200,9 @@
     <div class="fc-card-dark p-4 mt-4">
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h2 class="h5 fc-font-display fw-bold mb-0">Live Order &amp; Kitchen Queue</h2>
-        <span class="small" style="color: var(--fc-text-on-dark-muted);">Approve/decline customer orders or update Preparing / Ready stages</span>
+        <span class="small" style="color: var(--fc-text-on-dark-muted);">Completed is locked until the customer confirms receipt</span>
       </div>
+      <div id="posQueueAlert" class="alert alert-danger small d-none mb-3" role="alert"></div>
       <div class="table-responsive">
         <table class="table table-dark table-hover align-middle mb-0">
           <thead>
@@ -210,7 +212,7 @@
               <th>Type</th>
               <th>Payment</th>
               <th class="text-end">Total</th>
-              <th>Approval</th>
+              <th>Approval &amp; Audit</th>
               <th>Status</th>
             </tr>
           </thead>
@@ -233,6 +235,14 @@
 
     let posCat = 'all';
     let posTicket = [];
+
+    function showQueueAlert(msg, isError = true) {
+      const box = document.getElementById('posQueueAlert');
+      box.className = `alert ${isError ? 'alert-danger' : 'alert-success'} small mb-3`;
+      box.textContent = msg;
+      box.classList.remove('d-none');
+      setTimeout(() => box.classList.add('d-none'), 4000);
+    }
 
     function syncPosAddressGate() {
       const isDelivery = document.getElementById('posType').value === 'Delivery';
@@ -307,55 +317,82 @@
       document.getElementById('posActiveCount').textContent = counts.active;
       document.getElementById('posTotalCount').textContent = counts.total;
 
-      const statuses = ['Pending Approval', 'Approved', 'Preparing', 'Ready', 'Rider Assigned', 'Out for Delivery', 'Completed', 'Rejected', 'Cancelled'];
       document.getElementById('posQueueBody').innerHTML = orders
-        .map(
-          (o, idx) => `
+        .map((o, idx) => {
+          const isDelivery = o.type === 'Delivery';
+          const canComplete = fcCanMarkCompleted(o);
+          const allowedStatuses = isDelivery
+            ? ['Pending Approval', 'Approved', 'Preparing', 'Ready', 'Rider Assigned', 'Out for Delivery', 'Completed', 'Rejected', 'Cancelled']
+            : ['Pending Approval', 'Approved', 'Preparing', 'Ready', 'Completed', 'Rejected', 'Cancelled'];
+
+          return `
           <tr>
             <td class="fc-mono" style="color: var(--fc-gold);">${o.id}</td>
             <td>
               <div class="fw-semibold">${o.customer}</div>
               <div class="small" style="color: var(--fc-text-on-dark-muted);">
                 ${o.address || '-'}
-                ${o.geoLink ? `&bull; <a href="${o.geoLink}" target="_blank" class="text-warning">Map</a>` : ''}
+                ${isDelivery && o.geoLink ? `&bull; <a href="${o.geoLink}" target="_blank" rel="noopener" class="text-warning">Map</a>` : ''}
+                ${isDelivery ? `&bull; <a href="tracking.html?order=${encodeURIComponent(o.id)}" class="text-info">Track</a>` : ''}
               </div>
             </td>
             <td>${o.type}</td>
             <td>${o.payment}</td>
             <td class="text-end fc-mono">${fcFormatGHS(o.total)}</td>
-            <td class="text-nowrap">
-              ${
-                fcIsPendingOrderStatus(o.status)
-                  ? `
-                    <button type="button" class="btn btn-sm btn-success py-0 px-2 me-1" onclick="approveOrder(${idx})">Approve</button>
-                    <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="rejectOrder(${idx})">Decline</button>
-                  `
-                  : `<span class="badge ${/reject|cancel/i.test(o.status) ? 'bg-danger' : 'bg-success'}">${o.status}</span>`
-              }
-              ${o.customerConfirmed ? `<span class="badge bg-info text-dark ms-1">Client Confirmed</span>` : ''}
+            <td>
+              <div class="text-nowrap">
+                ${
+                  fcIsPendingOrderStatus(o.status)
+                    ? `
+                      <button type="button" class="btn btn-sm btn-success py-0 px-2 me-1" onclick="approveOrder(${idx})">Approve</button>
+                      <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="rejectOrder(${idx})">Decline</button>
+                    `
+                    : `<span class="badge ${/reject|cancel/i.test(o.status) ? 'bg-danger' : 'bg-success'}">${o.status}</span>`
+                }
+                ${o.customerConfirmed ? `<span class="badge bg-info text-dark ms-1">Client Confirmed</span>` : ''}
+              </div>
+              <div class="small mt-1" style="color: var(--fc-text-on-dark-muted);">
+                ${o.updatedBy ? `${o.updatedBy}` : ''}${o.updatedAt ? ` &bull; ${o.updatedAt}` : ''}
+                ${o.customerConfirmedAt ? `<br>Receipt confirmed: ${o.customerConfirmedAt}` : ''}
+              </div>
             </td>
-            <td style="min-width: 170px;">
+            <td style="min-width: 190px;">
               <select class="form-select form-select-sm bg-dark text-light border-secondary" onchange="updateOrderStatus(${idx}, this.value)">
-                ${statuses.map((s) => `<option value="${s}" ${o.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+                ${allowedStatuses
+                  .map((s) => {
+                    const locked = s === 'Completed' && !canComplete;
+                    return `<option value="${s}" ${o.status === s ? 'selected' : ''} ${locked ? 'disabled' : ''}>${s}${locked ? ' (Locked)' : ''}</option>`;
+                  })
+                  .join('')}
               </select>
+              ${!canComplete && !/completed|rejected|cancelled/i.test(o.status) ? `<div class="small mt-1 text-warning">Waiting for customer receipt</div>` : ''}
             </td>
-          </tr>`
-        )
+          </tr>`;
+        })
         .join('');
     }
 
     function approveOrder(idx) {
-      fcApproveOrder(idx);
+      const res = fcApproveOrder(idx);
+      if (!res.ok) showQueueAlert(res.error, true);
+      else showQueueAlert(`Order ${res.order.id} approved.`, false);
       renderQueue();
     }
 
     function rejectOrder(idx) {
-      fcRejectOrder(idx);
+      const res = fcRejectOrder(idx);
+      if (!res.ok) showQueueAlert(res.error, true);
+      else showQueueAlert(`Order ${res.order.id} declined.`, false);
       renderQueue();
     }
 
     function updateOrderStatus(idx, status) {
-      fcSetOrderStatus(idx, status);
+      const res = fcSetOrderStatus(idx, status);
+      if (!res.ok) {
+        showQueueAlert(res.error, true);
+      } else {
+        showQueueAlert(`Order ${res.order.id} updated to ${res.order.status}.`, false);
+      }
       renderQueue();
     }
 
@@ -396,6 +433,7 @@
         return;
       }
 
+      const nowStamp = fcNowStamp();
       const total = posTicket.reduce((s, i) => s + i.price * i.qty, 0);
       const newOrder = {
         id: `POS-${Math.floor(1050 + Math.random() * 8900)}`,
@@ -410,10 +448,13 @@
         paymentStatus: 'Recorded at POS',
         status: 'Preparing',
         customerConfirmed: false,
+        customerConfirmedAt: '',
         rider: type === 'Delivery' ? 'Rider #07 (Kojo)' : '-',
         total,
         items: [...posTicket],
-        createdAt: 'Just now',
+        createdAt: nowStamp,
+        updatedAt: nowStamp,
+        updatedBy: staffSession ? `${staffSession.name} (${staffSession.role})` : 'Staff',
       };
       const orders = fcRead(FC_STORAGE.ORDERS, []);
       orders.unshift(newOrder);
