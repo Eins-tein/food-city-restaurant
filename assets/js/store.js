@@ -179,18 +179,48 @@ function fcCanMarkCompleted(order) {
   return Boolean(order && order.customerConfirmed === true);
 }
 
+function fcIsPaymentSettledForCompletion(order) {
+  if (!order) return false;
+  const status = String(order.paymentStatus || '').toLowerCase();
+  return /paid|collected|approved/.test(status);
+}
+
+function fcMarkPaymentCollected(index) {
+  const orders = fcRead(FC_STORAGE.ORDERS, []);
+  const order = orders[index];
+  if (!order) return { ok: false, error: 'Order not found.', orders };
+
+  const actor = fcGetSession();
+  order.paymentStatus = 'Collected on Delivery';
+  order.paymentCollectedAt = fcNowStamp();
+  order.updatedAt = order.paymentCollectedAt;
+  order.updatedBy = actor ? `${actor.name} (${actor.role})` : 'Rider / Staff';
+
+  fcWrite(FC_STORAGE.ORDERS, orders);
+  return { ok: true, order, orders };
+}
+
 function fcSetOrderStatus(index, status) {
   const orders = fcRead(FC_STORAGE.ORDERS, []);
   const order = orders[index];
   if (!order) return { ok: false, error: 'Order not found.', orders };
 
-  // Handshake Lock: Staff/Rider cannot mark Completed until Customer confirms receipt
-  if (status === 'Completed' && !order.customerConfirmed) {
-    return {
-      ok: false,
-      error: 'Waiting for customer to click "I Have Received My Order" before marking Completed.',
-      orders,
-    };
+  // Handshake Lock: Staff/Rider cannot mark Completed until Customer confirms receipt and payment is settled
+  if (status === 'Completed') {
+    if (!order.customerConfirmed) {
+      return {
+        ok: false,
+        error: 'Waiting for customer to click "I Have Received My Order" before marking Completed.',
+        orders,
+      };
+    }
+    if (!fcIsPaymentSettledForCompletion(order)) {
+      return {
+        ok: false,
+        error: 'Confirm/collect payment (including Cash on Delivery) before marking Completed.',
+        orders,
+      };
+    }
   }
 
   // Delivery-only statuses guard

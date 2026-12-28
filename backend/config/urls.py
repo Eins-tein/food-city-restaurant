@@ -9,12 +9,13 @@ from django.views.static import serve
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 REPO_DIR = BASE_DIR.parent
-ASSETS_DIR = REPO_DIR / "assets"
+ASSETS_DIR = (REPO_DIR / "assets").resolve()
 
 ALLOWED_PAGES = {
     "index.html",
     "menu.html",
     "order.html",
+    "tracking.html",
     "pos.html",
     "reservations.html",
     "events.html",
@@ -34,6 +35,9 @@ def page_view(request, page_name):
 
 
 def asset_view(request, path):
+    target = (ASSETS_DIR / path).resolve()
+    if not target.is_relative_to(ASSETS_DIR):
+        raise Http404("Asset not found")
     return serve(request, path, document_root=ASSETS_DIR)
 
 
