@@ -195,7 +195,7 @@
     <div class="fc-card-dark p-4 mb-4">
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h2 class="h5 fc-font-display fw-bold mb-0">Orders &amp; Delivery Dispatch Control</h2>
-        <span class="small" style="color: var(--fc-text-on-dark-muted);">Handshake lock: Completed requires customer receipt confirmation</span>
+        <span class="small" style="color: var(--fc-text-on-dark-muted);">Strict lock: Completed requires settled payment (COD included) and customer receipt confirmation</span>
       </div>
       <div id="mgrOrderAlert" class="alert alert-danger small d-none mb-3" role="alert"></div>
       <div class="table-responsive">
@@ -203,7 +203,7 @@
           <thead>
             <tr>
               <th>Order ID</th>
-              <th>Customer</th>
+              <th>Customer &amp; Payment</th>
               <th>Type &amp; Address</th>
               <th>Rider</th>
               <th class="text-end">Total</th>
@@ -252,6 +252,14 @@
       box.textContent = msg;
       box.classList.remove('d-none');
       setTimeout(() => box.classList.add('d-none'), 4000);
+    }
+
+    function getLockReason(o, isConfirmed, isPaid) {
+      if (/completed|rejected|cancelled/i.test(o.status || '')) return '';
+      const missing = [];
+      if (!isPaid) missing.push('collect payment (COD)');
+      if (!isConfirmed) missing.push('customer receipt');
+      return missing.length ? `Locked: needs ${missing.join(' + ')}` : 'Ready to mark Completed';
     }
 
     document.getElementById('toggleStaffDutyBtn').addEventListener('click', () => {
@@ -349,7 +357,12 @@
       document.getElementById('mgrOrdersBody').innerHTML = orders
         .map((o, idx) => {
           const isDelivery = o.type === 'Delivery';
-          const canComplete = fcCanMarkCompleted(o);
+          const isConfirmed = fcCanMarkCompleted(o);
+          const isPaid = fcIsPaymentSettledForCompletion(o);
+          const canComplete = isConfirmed && isPaid;
+          const isClosed = /reject|cancel/i.test(o.status || '');
+          const lockHint = getLockReason(o, isConfirmed, isPaid);
+
           const allowedStatuses = isDelivery
             ? ['Pending Approval', 'Approved', 'Preparing', 'Ready', 'Rider Assigned', 'Out for Delivery', 'Completed', 'Rejected', 'Cancelled']
             : ['Pending Approval', 'Approved', 'Preparing', 'Ready', 'Completed', 'Rejected', 'Cancelled'];
@@ -360,6 +373,14 @@
             <td>
               <div class="fw-semibold">${o.customer}</div>
               <div class="small" style="color: var(--fc-text-on-dark-muted);">${o.payment}</div>
+              <div class="mt-1 text-nowrap">
+                <span class="badge ${isPaid ? 'bg-success' : 'bg-warning text-dark'}">${o.paymentStatus || 'Pending'}</span>
+                ${
+                  !isPaid && !isClosed
+                    ? `<button type="button" class="btn btn-sm btn-outline-success py-0 px-2 ms-1" onclick="markMgrOrderPaid(${idx})">Mark Paid (COD)</button>`
+                    : ''
+                }
+              </div>
             </td>
             <td>
               <div>${o.type}</div>
@@ -389,10 +410,11 @@
               </div>
               <div class="small mt-1" style="color: var(--fc-text-on-dark-muted);">
                 ${o.updatedBy ? `${o.updatedBy}` : ''}${o.updatedAt ? ` &bull; ${o.updatedAt}` : ''}
+                ${o.paymentCollectedAt ? `<br>COD collected: ${o.paymentCollectedAt}` : ''}
                 ${o.customerConfirmedAt ? `<br>Receipt confirmed: ${o.customerConfirmedAt}` : ''}
               </div>
             </td>
-            <td style="min-width: 190px;">
+            <td style="min-width: 195px;">
               <select class="form-select form-select-sm bg-dark text-light border-secondary" onchange="updateStatus(${idx}, this.value)">
                 ${allowedStatuses
                   .map((s) => {
@@ -401,7 +423,7 @@
                   })
                   .join('')}
               </select>
-              ${!canComplete && !/completed|rejected|cancelled/i.test(o.status) ? `<div class="small mt-1 text-warning">Waiting for customer receipt</div>` : ''}
+              ${lockHint ? `<div class="small mt-1 ${canComplete ? 'text-success' : 'text-warning'}">${lockHint}</div>` : ''}
             </td>
           </tr>`;
         })
@@ -436,6 +458,13 @@
             )
             .join('')
         : `<p class="small mb-0" style="color: var(--fc-text-on-dark-muted);">No event inquiries recorded.</p>`;
+    }
+
+    function markMgrOrderPaid(idx) {
+      const res = fcMarkPaymentCollected(idx);
+      if (!res.ok) showMgrAlert(res.error, true);
+      else showMgrAlert(`Payment marked Collected on Delivery for ${res.order.id}.`, false);
+      renderDashboard();
     }
 
     function approveMgrOrder(idx) {

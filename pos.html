@@ -188,6 +188,7 @@
             <option value="Card / POS">Card / POS</option>
             <option value="Mobile Money">Mobile Money</option>
             <option value="Cash">Cash</option>
+            <option value="Cash on Delivery">Cash on Delivery</option>
           </select>
 
           <button id="posSubmitBtn" type="button" class="btn fc-btn-gold w-100 py-2">Send to Kitchen &amp; Record Sale</button>
@@ -200,7 +201,7 @@
     <div class="fc-card-dark p-4 mt-4">
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h2 class="h5 fc-font-display fw-bold mb-0">Live Order &amp; Kitchen Queue</h2>
-        <span class="small" style="color: var(--fc-text-on-dark-muted);">Completed is locked until the customer confirms receipt</span>
+        <span class="small" style="color: var(--fc-text-on-dark-muted);">Completed is strictly locked until payment is settled and the customer confirms receipt</span>
       </div>
       <div id="posQueueAlert" class="alert alert-danger small d-none mb-3" role="alert"></div>
       <div class="table-responsive">
@@ -308,6 +309,14 @@
       document.getElementById('posTotalVal').textContent = fcFormatGHS(total);
     }
 
+    function getLockReason(o, isConfirmed, isPaid) {
+      if (/completed|rejected|cancelled/i.test(o.status || '')) return '';
+      const missing = [];
+      if (!isPaid) missing.push('collect payment (COD)');
+      if (!isConfirmed) missing.push('customer receipt');
+      return missing.length ? `Locked: needs ${missing.join(' + ')}` : 'Ready to mark Completed';
+    }
+
     function renderQueue() {
       const orders = fcRead(FC_STORAGE.ORDERS, []);
       const counts = fcGetOrderCounts();
@@ -320,7 +329,12 @@
       document.getElementById('posQueueBody').innerHTML = orders
         .map((o, idx) => {
           const isDelivery = o.type === 'Delivery';
-          const canComplete = fcCanMarkCompleted(o);
+          const isConfirmed = fcCanMarkCompleted(o);
+          const isPaid = fcIsPaymentSettledForCompletion(o);
+          const canComplete = isConfirmed && isPaid;
+          const isClosed = /reject|cancel/i.test(o.status || '');
+          const lockHint = getLockReason(o, isConfirmed, isPaid);
+
           const allowedStatuses = isDelivery
             ? ['Pending Approval', 'Approved', 'Preparing', 'Ready', 'Rider Assigned', 'Out for Delivery', 'Completed', 'Rejected', 'Cancelled']
             : ['Pending Approval', 'Approved', 'Preparing', 'Ready', 'Completed', 'Rejected', 'Cancelled'];
@@ -337,7 +351,17 @@
               </div>
             </td>
             <td>${o.type}</td>
-            <td>${o.payment}</td>
+            <td class="text-nowrap">
+              <div>${o.payment}</div>
+              <div class="mt-1">
+                <span class="badge ${isPaid ? 'bg-success' : 'bg-warning text-dark'}">${o.paymentStatus || 'Pending'}</span>
+                ${
+                  !isPaid && !isClosed
+                    ? `<button type="button" class="btn btn-sm btn-outline-success py-0 px-2 ms-1" onclick="markOrderPaid(${idx})">Mark Paid (COD)</button>`
+                    : ''
+                }
+              </div>
+            </td>
             <td class="text-end fc-mono">${fcFormatGHS(o.total)}</td>
             <td>
               <div class="text-nowrap">
@@ -353,10 +377,11 @@
               </div>
               <div class="small mt-1" style="color: var(--fc-text-on-dark-muted);">
                 ${o.updatedBy ? `${o.updatedBy}` : ''}${o.updatedAt ? ` &bull; ${o.updatedAt}` : ''}
+                ${o.paymentCollectedAt ? `<br>COD collected: ${o.paymentCollectedAt}` : ''}
                 ${o.customerConfirmedAt ? `<br>Receipt confirmed: ${o.customerConfirmedAt}` : ''}
               </div>
             </td>
-            <td style="min-width: 190px;">
+            <td style="min-width: 195px;">
               <select class="form-select form-select-sm bg-dark text-light border-secondary" onchange="updateOrderStatus(${idx}, this.value)">
                 ${allowedStatuses
                   .map((s) => {
@@ -365,11 +390,18 @@
                   })
                   .join('')}
               </select>
-              ${!canComplete && !/completed|rejected|cancelled/i.test(o.status) ? `<div class="small mt-1 text-warning">Waiting for customer receipt</div>` : ''}
+              ${lockHint ? `<div class="small mt-1 ${canComplete ? 'text-success' : 'text-warning'}">${lockHint}</div>` : ''}
             </td>
           </tr>`;
         })
         .join('');
+    }
+
+    function markOrderPaid(idx) {
+      const res = fcMarkPaymentCollected(idx);
+      if (!res.ok) showQueueAlert(res.error, true);
+      else showQueueAlert(`Payment marked Collected on Delivery for ${res.order.id}.`, false);
+      renderQueue();
     }
 
     function approveOrder(idx) {
@@ -433,6 +465,8 @@
         return;
       }
 
+      const paymentMethod = document.getElementById('posPayment').value;
+      const isCod = /delivery/i.test(paymentMethod);
       const nowStamp = fcNowStamp();
       const total = posTicket.reduce((s, i) => s + i.price * i.qty, 0);
       const newOrder = {
@@ -443,9 +477,9 @@
         address: type === 'Delivery' ? address : type,
         geoLink: type === 'Delivery' ? geoLink : '',
         phone: '-',
-        payment: document.getElementById('posPayment').value,
+        payment: paymentMethod,
         paymentRef: `POS-${Math.floor(100000 + Math.random() * 899999)}`,
-        paymentStatus: 'Recorded at POS',
+        paymentStatus: isCod ? 'Collect on Delivery' : 'Paid',
         status: 'Preparing',
         customerConfirmed: false,
         customerConfirmedAt: '',
